@@ -60,13 +60,8 @@ function sentBy(e: Entry, n: Note) {
   const app = n.app.toLowerCase();
   return [e.item?.aumid, e.run?.aumid].some((a) => a?.toLowerCase() === app) || (!!plain(n.name) && plain(n.name) === plain(e.title));
 }
-/** AURA's own button: four rounded squares on a dark tile. */
-const AURA = (
-  <svg viewBox="0 0 64 64" className="size-full" aria-hidden>
-    <rect x="4" y="4" width="56" height="56" rx="15" fill="rgb(255 255 255 / .1)" />
-    {[19, 34].map((x) => [19, 34].map((y) => <rect key={`${x}${y}`} x={x} y={y} width="11" height="11" rx="3" fill="#fff" />))}
-  </svg>
-);
+/** AURA's own button wears the app's logo, drawn by tools/make_logo.py. */
+const AURA = <img src="/logo.png" alt="" draggable={false} className="size-full object-contain" />;
 
 export default function Dock() {
   const look = useLook();
