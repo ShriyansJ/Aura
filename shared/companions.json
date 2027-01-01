@@ -1,25 +1,25 @@
 {
  "cell": [
-  62,
-  56
+  34,
+  34
  ],
  "columns": 6,
- "floor": 52,
+ "floor": 32,
  "animations": {
   "idle": {
    "row": 0,
    "frames": 6,
-   "fps": 4
+   "fps": 3
   },
   "walk": {
    "row": 1,
-   "frames": 6,
-   "fps": 9
+   "frames": 4,
+   "fps": 8
   },
   "sit": {
    "row": 2,
    "frames": 6,
-   "fps": 3
+   "fps": 2
   },
   "sleep": {
    "row": 3,
@@ -29,7 +29,7 @@
   "work": {
    "row": 4,
    "frames": 4,
-   "fps": 6
+   "fps": 5
   },
   "celebrate": {
    "row": 5,
@@ -44,84 +44,89 @@
   "pet": {
    "row": 7,
    "frames": 4,
-   "fps": 6
+   "fps": 5
+  },
+  "eat": {
+   "row": 8,
+   "frames": 4,
+   "fps": 5
   }
  },
  "characters": [
   {
-   "id": "ink",
-   "name": "Ink",
-   "species": "cat"
+   "id": "marmalade",
+   "name": "Marmalade",
+   "breed": "Orange tabby"
+  },
+  {
+   "id": "biscuit",
+   "name": "Biscuit",
+   "breed": "Brown tabby"
+  },
+  {
+   "id": "misty",
+   "name": "Misty",
+   "breed": "Silver tabby"
+  },
+  {
+   "id": "domino",
+   "name": "Domino",
+   "breed": "Tuxedo"
   },
   {
    "id": "calico",
    "name": "Mochi",
-   "species": "cat"
+   "breed": "Calico"
   },
   {
-   "id": "shiba",
-   "name": "Kinako",
-   "species": "dog"
+   "id": "ember",
+   "name": "Ember",
+   "breed": "Tortoiseshell"
   },
   {
-   "id": "fox",
+   "id": "latte",
+   "name": "Latte",
+   "breed": "Siamese"
+  },
+  {
+   "id": "tigger",
    "name": "Maple",
-   "species": "fox"
+   "breed": "Ginger tiger"
   },
   {
-   "id": "redpanda",
-   "name": "Momiji",
-   "species": "red panda"
+   "id": "smoke",
+   "name": "Smoke",
+   "breed": "Russian blue"
   },
   {
-   "id": "bunny",
-   "name": "Usagi",
-   "species": "bunny"
+   "id": "ink",
+   "name": "Ink",
+   "breed": "Black"
   },
   {
-   "id": "sheep",
-   "name": "Cotton",
-   "species": "sheep"
+   "id": "snow",
+   "name": "Yuki",
+   "breed": "White"
   },
   {
-   "id": "penguin",
-   "name": "Pip",
-   "species": "penguin"
+   "id": "oreo",
+   "name": "Oreo",
+   "breed": "Cow cat"
   },
   {
-   "id": "duck",
-   "name": "Yuzu",
-   "species": "duck"
+   "id": "custard",
+   "name": "Custard",
+   "breed": "Cream"
   },
   {
-   "id": "owl",
-   "name": "Hoot",
-   "species": "owl"
+   "id": "cocoa",
+   "name": "Cocoa",
+   "breed": "Chocolate"
   },
   {
-   "id": "raven",
-   "name": "Quill",
-   "species": "raven"
-  },
-  {
-   "id": "frog",
-   "name": "Ame",
-   "species": "frog"
-  },
-  {
-   "id": "axolotl",
-   "name": "Lotl",
-   "species": "axolotl"
-  },
-  {
-   "id": "slime",
-   "name": "Jelly",
-   "species": "slime"
-  },
-  {
-   "id": "robot",
-   "name": "Bit",
-   "species": "robot"
+   "id": "ash",
+   "name": "Ash",
+   "breed": "Snow lynx"
   }
  ]
 }

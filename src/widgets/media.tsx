@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ImageSquare, Pause, Play, Repeat, RepeatOnce, Shuffle, SkipBack, SkipForward, SpeakerHigh, SpeakerLow, SpeakerSlash } from '@phosphor-icons/react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { call, fileUrl, report } from '../lib/bridge';
+import { useLine, useLyrics } from '../lib/lyrics';
 import { control, media, type Track } from '../lib/store';
 import { duration } from '../lib/time';
 import { Slider } from '../ui/controls';
@@ -16,8 +17,8 @@ export function Transport({ t, modes = true }: { t: Track; modes?: boolean }) {
         <button className={`icon-btn ${t.shuffle ? 'on' : ''}`} aria-label="Shuffle" aria-pressed={!!t.shuffle} disabled={!t.can_shuffle} onClick={() => control('shuffle')}><Shuffle size={18} /></button>
       )}
       <button className="icon-btn" aria-label="Previous" disabled={!t.can_previous} onClick={() => control('previous')}><SkipBack size={18} weight="fill" /></button>
-      <button className="icon-btn solid" style={{ width: '2.35rem', height: '2.35rem' }} aria-label={t.playing ? 'Pause' : 'Play'} onClick={() => control('toggle')}>
-        {t.playing ? <Pause size={18} weight="fill" /> : <Play size={18} weight="fill" />}
+      <button className="icon-btn" style={{ width: '2.35rem', height: '2.35rem' }} aria-label={t.playing ? 'Pause' : 'Play'} onClick={() => control('toggle')}>
+        {t.playing ? <Pause size={22} weight="fill" /> : <Play size={22} weight="fill" />}
       </button>
       <button className="icon-btn" aria-label="Next" disabled={!t.can_next} onClick={() => control('next')}><SkipForward size={18} weight="fill" /></button>
       {modes && (
@@ -55,7 +56,7 @@ export function Progress({ t, active = true }: { t: Track; active?: boolean }) {
         }}
       >
         <div className="h-1 w-full overflow-hidden rounded-full bg-fill2 transition-[height] group-hover:h-1.5">
-          <div className="h-full rounded-full bg-accent" style={{ width: `${(at / t.duration_ms) * 100}%` }} />
+          <div className="h-full rounded-full bg-ink" style={{ width: `${(at / t.duration_ms) * 100}%` }} />
         </div>
       </div>
       <span>{duration(at)} / {duration(t.duration_ms)}</span>
@@ -95,6 +96,10 @@ export function Music({ h, visible }: WidgetProps) {
   const t = media.use();
   const [vol, setVol] = useState(false);
   const [volume, setVolume] = useVolume(t, visible);
+  // The line being sung, when lyrics are on and there is room for it.
+  const lyrics = useLyrics(t, visible && !!t?.playing && h >= 165);
+  const following = !!t?.playing && lyrics.state === 'synced' && h >= 165;
+  const at = useLine(t, lyrics.lines, following);
   if (!t)
     return (
       <Empty>
@@ -103,6 +108,7 @@ export function Music({ h, visible }: WidgetProps) {
       </Empty>
     );
   const small = h < 130;
+  const line = following && at >= 0 ? lyrics.lines[at].text || '♪' : null;
   return (
     <div className="flex h-full flex-col justify-between gap-1 p-3.5">
       <div className="flex min-h-0 flex-1 items-center gap-3.5">
@@ -119,6 +125,7 @@ export function Music({ h, visible }: WidgetProps) {
         )}
         {small && <Transport t={t} modes={false} />}
       </div>
+      {line && <div key={at} className="line-clamp-2 flex-none animate-[fade_.25s] py-1 text-[1.02rem] leading-snug font-[420]">{line}</div>}
       {!small && (vol && volume !== null ? (
         <div className="num flex h-4 items-center gap-2.5 text-[0.72rem] text-dim">
           <Slider label="Volume" value={volume} min={0} max={1} step={0.01} onChange={setVolume} />
@@ -139,10 +146,11 @@ export async function pickImages(): Promise<string[]> {
 
 export function Photos({ config, setConfig, w, h, visible }: WidgetProps) {
   const images: string[] = config.images ?? [];
-  const many = (config.style ?? 'prints') === 'prints';
+  const board = config.style === 'board';
+  const many = (config.style ?? 'prints') === 'prints' || board;
   const [i, setI] = useState(0);
   useEffect(() => {
-    if (!visible || images.length < (many ? 3 : 2)) return;
+    if (!visible || images.length < (board ? 4 : many ? 3 : 2)) return;
     const t = setInterval(() => setI((n) => n + 1), Math.max(5, config.seconds ?? 20) * 1000);
     return () => clearInterval(t);
   }, [visible, images.length, many, config.seconds]);
@@ -155,6 +163,15 @@ export function Photos({ config, setConfig, w, h, visible }: WidgetProps) {
     );
   const at = (k: number) => fileUrl(images[(i + k) % images.length]);
   if (!many) return <img key={i} src={at(0)} alt="" draggable={false} className="size-full animate-[fade_.8s] rounded-[inherit] object-cover" />;
+  if (board) {
+    // One large picture and up to two beside it, edge to edge with even gaps.
+    const n = Math.min(3, images.length);
+    return (
+      <div className="grid size-full gap-1.5 p-3" style={{ gridTemplateColumns: n > 1 ? '3fr 2fr' : '1fr', gridTemplateRows: n > 2 ? '1fr 1fr' : '1fr' }}>
+        {Array.from({ length: n }, (_, k) => <img key={`${k}${at(k)}`} src={at(k)} alt="" draggable={false} className={`size-full min-h-0 animate-[fade_.8s] rounded-[calc(var(--radius)*.7)] object-cover ${k === 0 && n > 2 ? 'row-span-2' : ''}`} />)}
+      </div>
+    );
+  }
   const pair = images.length > 1;
   const pw = pair ? w * 0.56 : Math.min(w, h * 0.84) * 0.86;
   const print = (k: number, cls: string, rot: number) => (

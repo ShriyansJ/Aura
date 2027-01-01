@@ -560,7 +560,7 @@ pub fn log_remove(app: AppHandle, store: State<Store>, kind: String, id: i64) ->
 /// Settings plus the widget layout. User content such as notes and tasks is deliberately left out.
 /// Settings that belong to this PC and its owner rather than to the look: they never leave in an export, and a
 /// file never sets them. Dock items start programs, `general` changes Windows, and weather holds a home city.
-const PERSONAL: [(&str, &str); 21] = [
+const PERSONAL: [(&str, &str); 22] = [
     ("dock", "items"),
     ("performance", "power"),
     ("recording", "folder"),
@@ -570,6 +570,7 @@ const PERSONAL: [(&str, &str); 21] = [
     ("blocking", "schedule"),
     ("general", "launchAtStartup"),
     ("general", "autoHideTaskbar"),
+    ("general", "hideTaskbar"),
     ("general", "onboarded"),
     ("weather", "place"),
     ("weather", "lat"),
@@ -737,7 +738,7 @@ mod tests {
     fn wrong_types_and_unknown_keys_are_dropped() {
         let s = temp();
         s.patch(&json!({"dock": {"iconSize": "big", "nope": 1}, "theme": 4})).unwrap();
-        assert_eq!(s.get("/dock/iconSize"), json!(46));
+        assert_eq!(s.get("/dock/iconSize"), defaults()["dock"]["iconSize"]);
         assert_eq!(s.get("/dock/nope"), Value::Null);
         assert_eq!(s.get("/theme"), json!("violet-hour"));
     }

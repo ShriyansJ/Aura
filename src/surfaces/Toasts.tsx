@@ -161,7 +161,7 @@ function PlanCard({ p }: { p: Row<Plan> }) {
   const late = Date.now() - (p.remindAt ?? 0) > 10 * 60_000;
   return (
     <div className="flex size-full items-center gap-3 px-3.5" role="alert">
-      <span className="grid size-10 flex-none place-items-center rounded-full bg-accent text-(--on-accent)"><Bell size={20} weight="fill" /></span>
+      <span className="grid size-10 flex-none place-items-center rounded-full bg-ink text-tint"><Bell size={20} weight="fill" /></span>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[0.88rem] leading-snug font-[450]">{p.text}</span>
         <span className="num text-[0.76rem] text-dim">{late ? 'Missed, ' : ''}{p.start ?? (p.day === day() ? 'Today' : new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(parseDay(p.day)))}</span>

@@ -193,6 +193,21 @@ await sect('images', async () => {
   ok('no errors', !p.logs.length, p.logs); await close(p, 'images');
 });
 
+// Fetches 170 MB, so only when asked for by name.
+if (only === 'download') await sect('download', async () => {
+  const pic = (await invoke('picture_import', { paths: [win('Trips/Lisbon/tram 28.bmp')] })).pics[0];
+  const p = await open('images', pic);
+  ok('the detailed version is offered', await until(() => p.js(`!!${button('Get the detailed version')}`)));
+  await p.press(button('Get the detailed version')); ok('it can be stopped', await until(() => p.js(`!!${button('Stop')}`))); await sleep(1500); await p.press(button('Stop'));
+  ok('and is offered again', await until(() => p.js(`!!${button('Get the detailed version')}`), 9000)); ok('without calling it an error', !p.logs.length && !/did not match/.test(await text(p)), [p.logs, await text(p)]);
+  await p.press(button('Get the detailed version'));
+  ok('it arrives and is checked', await until(async () => (await invoke('image_models')).fine, 240000), await text(p));
+  const was = (await invoke('records_list', { kind: 'edit' })).length; await until(() => p.js(`!!${button('Detailed')}`));
+  await p.press(button('Remove background').replace('find(', 'findLast('));
+  ok('and cuts out a picture', await until(async () => (await invoke('records_list', { kind: 'edit' })).length > was, 90000), p.logs); await sleep(400); await p.shot(`${out}/images-fine.png`);
+  await close(p, 'images');
+});
+
 await sect('canvas', async () => {
   for (const r of await invoke('canvas_list')) await invoke('canvas_delete', { id: r.id });
   const p = await open('canvas');

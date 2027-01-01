@@ -4,11 +4,13 @@ mod audio;
 mod blocker;
 mod clipboard;
 mod companion;
+mod cursor;
 mod discord;
 mod dock;
 mod files;
 mod focus;
 mod http;
+mod leftovers;
 mod lyrics;
 mod media;
 mod monitors;
@@ -21,11 +23,13 @@ mod quick;
 mod record;
 mod reminders;
 mod shelf;
+mod stack;
 mod shell;
 mod storage;
 mod store;
 mod surfaces;
 mod system;
+mod taskbar;
 mod tools;
 mod vision;
 mod wallpaper;
@@ -63,8 +67,11 @@ pub fn settings_changed(app: &AppHandle, before: &Value, after: &Value) -> Res<(
     if changed("/general/launchAtStartup") {
         system::set_startup(after["general"]["launchAtStartup"] == true)?;
     }
-    if changed("/general/autoHideTaskbar") {
-        system::set_taskbar_autohide(&app.state::<Store>(), after["general"]["autoHideTaskbar"] == true)?;
+    if ["/general/autoHideTaskbar", "/general/hideTaskbar", "/dock/enabled"].into_iter().any(changed) {
+        taskbar::sync(app)?;
+    }
+    if changed("/cursor") {
+        cursor::sync(app)?;
     }
     if changed("/notifications") {
         app.state::<notifications::Notifier>().wake();
@@ -93,7 +100,7 @@ pub fn settings_changed(app: &AppHandle, before: &Value, after: &Value) -> Res<(
 /// The settings window exists only while open, so it costs nothing in the background.
 pub fn open_settings(app: &AppHandle, page: Option<&str>) -> Res<()> {
     let boot = serde_json::json!({ "surface": "settings", "page": page });
-    if tools::window(app, "settings", "AURA Settings", (1060.0, 720.0), (820.0, 560.0), boot)?.is_none() {
+    if tools::window(app, "settings", "AURA Settings", (1200.0, 780.0), (820.0, 560.0), boot)?.is_none() {
         if let Some(p) = page {
             app.emit_to("settings", "settings:page", p).map_err(err)?;
         }
@@ -111,11 +118,17 @@ fn windows_restore(app: AppHandle) -> Res<()> {
     let store = app.state::<Store>();
     let before = store.settings();
     let after = store.patch(&serde_json::json!({
-        "general": {"launchAtStartup": false, "autoHideTaskbar": false}, "wallpaper": {"engine": "windows"},
+        "general": {"launchAtStartup": false, "autoHideTaskbar": false, "hideTaskbar": false}, "wallpaper": {"engine": "windows"},
         "performance": {"power": "off"}, "blocking": {"enabled": false}
     }))?;
     settings_changed(&app, &before, &after)?;
     system::restore_all(&app)
+}
+
+/// The tray icon goes with the taskbar when that is hidden, so settings can close AURA too.
+#[tauri::command]
+fn app_quit(app: AppHandle) {
+    app.exit(0);
 }
 
 #[tauri::command]
@@ -157,7 +170,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
                 "show" => {
                     surfaces::HIDDEN.store(!show.is_checked().unwrap_or(true), Ordering::Relaxed);
                     app.state::<Engine>().request(Job::Reconcile);
-                    Ok(())
+                    taskbar::sync(&app)
                 }
                 "quit" => {
                     app.exit(0);
@@ -181,6 +194,9 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
 }
 
 fn main() {
+    if taskbar::guarding() {
+        return;
+    }
     let arg = |a: &str| std::env::args().any(|x| x == a);
     let restoring = arg("--restore-system");
     let mut builder = tauri::Builder::default();
@@ -312,6 +328,9 @@ fn main() {
             programs::program_open,
             programs::program_folder,
             programs::program_uninstall,
+            leftovers::leftovers_list,
+            leftovers::leftovers_reveal,
+            leftovers::leftovers_bin,
             record::record_state,
             record::record_folder,
             record::record_start,
@@ -324,10 +343,15 @@ fn main() {
             shelf::shelf_picture,
             shelf::shelf_drag,
             shelf::link_title,
+            stack::stack_list,
+            stack::stack_open,
+            stack::stack_picture,
+            stack::stack_drag,
             system::held_back,
             settings_open,
             windows_restore,
             app_info,
+            app_quit,
         ])
         .setup(move |app| {
             // A running copy has already been told to quit by the single-instance check. There was none.
@@ -373,6 +397,12 @@ fn main() {
             });
             shell::start(h.clone());
             power::sync(&h);
+            if let Err(e) = taskbar::sync(&h) {
+                eprintln!("[taskbar] {e}");
+            }
+            if let Err(e) = cursor::sync(&h) {
+                eprintln!("[cursor] {e}");
+            }
             wallpaper::apply_async(&h);
             app.state::<Engine>().request(Job::Reconcile);
             tray(&h)?;

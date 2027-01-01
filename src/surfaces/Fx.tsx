@@ -39,7 +39,7 @@ export default function Fx() {
   const sh = shell.use();
   const edit = editing.use();
   const ref = useRef<HTMLCanvasElement>(null);
-  const kind = look.theme.effect;
+  const kind: Effect = (cfg.effect as Effect | null) ?? look.theme.effect;
   const paused = edit || (s.performance.pauseWhenCovered && sh.covered.includes(m.id));
   const fps = s.performance.effectsFps;
 

@@ -19,7 +19,7 @@ export function Options({ kind, config, onChange }: { kind: string; config: Reco
     clock: () => (
       <>
         <div className="mb-1 grid grid-cols-2 gap-1">
-          {clockStyles.map((c) => <button key={c.id} onClick={() => set({ style: c.id })} className={`rounded-lg px-2 py-1 ${(config.style ?? resolve(s).clock) === c.id ? 'bg-accent text-(--on-accent)' : 'bg-fill hover:bg-fill2'}`}>{c.name}</button>)}
+          {clockStyles.map((c) => <button key={c.id} onClick={() => set({ style: c.id })} className={`rounded-lg px-2 py-1 ${(config.style ?? resolve(s).clock) === c.id ? 'bg-ink text-tint' : 'bg-fill hover:bg-fill2'}`}>{c.name}</button>)}
         </div>
         <Row name="Seconds"><Toggle label="Seconds" on={!!config.seconds} onChange={(seconds) => set({ seconds })} /></Row>
         <Row name="24-hour"><Toggle label="24-hour" on={config.hour24 ?? s.general.hour24} onChange={(hour24) => set({ hour24 })} /></Row>
@@ -42,7 +42,7 @@ export function Options({ kind, config, onChange }: { kind: string; config: Reco
     ),
     photos: () => (
       <>
-        <Segmented label="Style" value={config.style ?? 'prints'} options={[{ id: 'prints', name: 'Prints' }, { id: 'panel', name: 'Slideshow' }]} onChange={(style) => set({ style })} />
+        <Segmented label="Style" value={config.style ?? 'prints'} options={[{ id: 'prints', name: 'Prints' }, { id: 'board', name: 'Board' }, { id: 'panel', name: 'Slideshow' }]} onChange={(style) => set({ style })} />
         <Row name={`Every ${config.seconds ?? 20}s`}><div className="w-28"><Slider label="Seconds per picture" value={config.seconds ?? 20} min={5} max={120} step={5} onChange={(seconds) => set({ seconds })} /></div></Row>
         <div className="my-1 grid max-h-28 grid-cols-4 gap-1 overflow-auto">
           {(config.images ?? []).map((p: string) => (

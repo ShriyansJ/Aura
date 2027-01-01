@@ -164,7 +164,7 @@ export function Planner(_: WidgetProps) {
           return (
             <section key={key} className="group/day flex min-h-8 items-start gap-2.5 border-t border-line py-1 first:border-0">
               <button
-                className={`num mt-px w-14 flex-none rounded-md px-1.5 py-0.5 text-left text-[0.76rem] ${key === today ? 'bg-accent text-(--on-accent)' : 'bg-fill text-dim hover:bg-fill2'}`}
+                className={`num mt-px w-14 flex-none rounded-md px-1.5 py-0.5 text-left text-[0.76rem] ${key === today ? 'bg-ink text-tint' : 'bg-fill text-dim hover:bg-fill2'}`}
                 title="Add to this day"
                 onClick={() => setAdding(adding === key ? null : key)}
               >

@@ -156,7 +156,9 @@ fn answer(mut c: TcpStream, list: &Mutex<Vec<String>>, port: u16) {
         // For secure sites the browser shows its own "cannot connect" page; only plain ones can show ours.
         ("403 Blocked by AURA", "text/html", PAGE.to_string())
     };
-    let _ = write!(c, "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}", body.len());
+    // In one piece: written directly, every part would be a packet of its own.
+    let reply = format!("HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}", body.len());
+    let _ = c.write_all(reply.as_bytes());
 }
 
 // Windows' setting ------------------------------------------------------------------------------------------

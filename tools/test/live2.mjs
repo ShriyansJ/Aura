@@ -14,15 +14,15 @@ const style = (p, sel, k) => p.js(`getComputedStyle(document.querySelector(${JSO
 // The wallpaper checks change the real one, so they only run when asked for with AURA_VISIBLE=1.
 await sect('dock edges', async () => {
   for (const edge of ['left', 'right', 'top', 'bottom']) {
-    await set({ dock: { edge } }, 1300); await again();
+    await set({ dock: { edge } }, 1300); await again(); const floor = await s.dock.js('screen.availHeight');
     const r = await s.dock.js(`(()=>{const r=document.querySelector('.glass').getBoundingClientRect();return [r.x+screenX,r.y+screenY,r.width,r.height,innerWidth,innerHeight].map(Math.round)})()`);
-    const good = { left: r[0] < 40 && r[3] > r[2], right: r[0] + r[2] > 1880 && r[3] > r[2], top: r[1] < 40 && r[2] > r[3], bottom: r[1] + r[3] > 1000 && r[1] + r[3] <= 1032 && r[2] > r[3] }[edge];
+    const good = { left: r[0] < 40 && r[3] > r[2], right: r[0] + r[2] > 1880 && r[3] > r[2], top: r[1] < 40 && r[2] > r[3], bottom: r[1] + r[3] > 1000 && r[1] + r[3] <= floor && r[2] > r[3] }[edge];
     ok(`dock on ${edge}`, good, `${r}`);
     if (edge === 'left') { await s.dock.mouse('mouseMoved', 30, r[5] / 2); await sleep(500); await s.dock.shot(`${out}/dock-left.png`); await s.dock.mouse('mouseMoved', r[4] - 2, 2); }
   }
   await set({ dock: { autoHide: true } }, 1700);
   ok('dock auto-hides', (await style(s.dock, '.glass', 'opacity')) === '0');
-  await s.dock.mouse('mouseMoved', 960, 361); await sleep(800);
+  await s.dock.mouse('mouseMoved', 960, await s.dock.js('innerHeight - 3')); await sleep(800);
   ok('dock returns at the edge', (await style(s.dock, '.glass', 'opacity')) === '1');
   await s.dock.js(`document.querySelector('.glass').parentElement.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,relatedTarget:document.documentElement}))`); await sleep(1700);
   ok('dock hides again', (await style(s.dock, '.glass', 'opacity')) === '0');

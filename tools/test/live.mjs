@@ -19,10 +19,11 @@ await Promise.all([
   sect('dock', async () => {
     const icons = () => dock.js(`[...document.querySelectorAll('[data-icon]')].map(e=>({n:e.getAttribute('aria-label'),w:e.offsetWidth,x:e.getBoundingClientRect().x,img:!!e.querySelector('img,svg')}))`);
     const a = await icons();
+    const mid = (await dock.at('[data-icon]'))[1];
     ok('dock icons all drawn', a.every((i) => i.img), a.map((i) => i.n).join('; '));
-    await dock.mouse('mouseMoved', a[3].x + 24, 322); await sleep(500);
+    await dock.mouse('mouseMoved', a[3].x + 24, mid); await sleep(500);
     const b = await icons();
-    ok('magnify grows nearest only', b[3].w > a[3].w * 1.2 && b.at(-1).w === a.at(-1).w, `${a[3].w} to ${b[3].w}`);
+    ok('magnify grows nearest only', b[3].w > a[3].w * 1.15 && b.at(-1).w === a.at(-1).w, `${a[3].w} to ${b[3].w}`);
     await shot(dock, 'dock-hover');
     await dock.mouse('mouseMoved', 300, 20); await sleep(700);
     ok('magnify settles back', (await icons())[3].w === a[3].w);
@@ -36,7 +37,7 @@ await Promise.all([
     // Reorder: drag the first icon one place right, then back.
     const order = async () => (await invoke('settings_get')).dock.items.map((i) => i.title);
     const before = await order();
-    const drag = async (from, d) => { await dock.mouse('mouseMoved', from, 322); await dock.mouse('mousePressed', from, 322, { button: 'left', clickCount: 1 }); for (const k of [0.3, 0.6, 1]) await dock.mouse('mouseMoved', from + d * k, 322, { button: 'left', buttons: 1 }); await dock.mouse('mouseReleased', from + d, 322, { button: 'left', clickCount: 1 }); await sleep(300); };
+    const drag = async (from, d) => { await dock.mouse('mouseMoved', from, mid); await dock.mouse('mousePressed', from, mid, { button: 'left', clickCount: 1 }); for (const k of [0.3, 0.6, 1]) await dock.mouse('mouseMoved', from + d * k, mid, { button: 'left', buttons: 1 }); await dock.mouse('mouseReleased', from + d, mid, { button: 'left', clickCount: 1 }); await sleep(300); };
     await drag(p[0], 54); const moved = await order();
     ok('dock reorder', moved[1] === before[0] && moved[0] === before[1], moved.slice(0, 3).join(','));
     await dock.mouse('mouseMoved', 300, 20); await sleep(600);
@@ -44,7 +45,7 @@ await Promise.all([
     await dock.mouse('mouseMoved', 300, 20);
   }),
   sect('notch', async () => {
-    const box = () => notch.js(`(()=>{const r=document.querySelector('.glass').getBoundingClientRect();return [r.width,r.height]})()`);
+    const box = () => notch.js(`(()=>{const r=document.querySelector('.notch').getBoundingClientRect();return [r.width,r.height]})()`);
     const rest = await box();
     await notch.mouse('mouseMoved', 480, 2); await sleep(900);
     const open = await box();
@@ -96,7 +97,7 @@ await sect('edit', async () => {
   await shot(desktop, 'edit-options');
   await drag(q[0], q[1], 3000, 3000);
   const e = await desktop.at(sel);
-  ok('stays on screen', e[0] + e[2] / 2 <= 1920 && e[1] + e[3] / 2 <= 1032, `${e}`);
+  ok('stays on screen', e[0] + e[2] / 2 <= 1920 && e[1] + e[3] / 2 <= (await desktop.js('screen.availHeight')), `${e}`);
   const m = await desktop.at(`[aria-label^="Music. Drag"]`);
   await drag(e[0], e[1], m[0] - e[0], m[1] - e[1]);
   const over = await desktop.js(`(()=>{const r=[...document.querySelectorAll('[aria-label*="Drag or use"]')].map(e=>e.getBoundingClientRect());let n=0;r.forEach((a,i)=>r.slice(i+1).forEach(b=>{if(a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1)n++}));return n})()`);

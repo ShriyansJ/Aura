@@ -84,32 +84,35 @@ fn appbar() -> APPBARDATA {
     APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, ..Default::default() }
 }
 
+pub fn taskbar_state() -> u32 {
+    unsafe { SHAppBarMessage(ABM_GETSTATE, &mut appbar()) as u32 }
+}
+
+pub fn set_taskbar_state(to: u32) {
+    let mut d = appbar();
+    d.lParam = LPARAM(to as isize);
+    unsafe { SHAppBarMessage(ABM_SETSTATE, &mut d) };
+}
+
 /// Uses the taskbar's own auto-hide option. Nothing is hidden outright, so it stays reachable if AURA stops.
 pub fn set_taskbar_autohide(store: &Store, on: bool) -> Res<()> {
-    unsafe {
-        let now = SHAppBarMessage(ABM_GETSTATE, &mut appbar()) as u32;
-        let target = if on {
-            store.backup_once("taskbar-state", &now.to_string())?;
-            now | ABS_AUTOHIDE
-        } else {
-            let Some(old) = store.backup("taskbar-state").and_then(|s| s.parse().ok()) else { return Ok(()) };
-            old
-        };
-        let mut d = appbar();
-        d.lParam = LPARAM(target as isize);
-        SHAppBarMessage(ABM_SETSTATE, &mut d);
-        if !on {
-            store.backup_clear("taskbar-state");
-        }
+    if on {
+        let now = taskbar_state();
+        store.backup_once("taskbar-state", &now.to_string())?;
+        set_taskbar_state(now | ABS_AUTOHIDE);
+    } else if let Some(old) = store.backup("taskbar-state").and_then(|s| s.parse().ok()) {
+        set_taskbar_state(old);
+        store.backup_clear("taskbar-state");
     }
     Ok(())
 }
 
-/// Ends what only makes sense while AURA runs: a recording, a website block and a raised power plan.
+/// Ends what only makes sense while AURA runs: a hidden taskbar, a recording, a website block and a raised power plan.
 pub fn closing(app: &AppHandle) {
     app.state::<crate::record::Recorder>().finish();
     let store = app.state::<Store>();
-    for r in [crate::blocker::release(&store), crate::power::release(&store)] {
+    crate::cursor::release();
+    for r in [crate::taskbar::release(&store), crate::blocker::release(&store), crate::power::release(&store)] {
         if let Err(e) = r {
             eprintln!("[closing] {e}");
         }
@@ -119,6 +122,8 @@ pub fn closing(app: &AppHandle) {
 /// Undoes every Windows change AURA made. Run by the uninstaller and by the button in settings.
 pub fn restore_all(app: &AppHandle) -> Res<()> {
     let store = app.state::<Store>();
+    crate::taskbar::restore();
+    crate::cursor::restore();
     let results = [
         set_taskbar_autohide(&store, false),
         crate::power::release(&store),

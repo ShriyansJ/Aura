@@ -13,4 +13,6 @@ node tools/test/live3.mjs "$OUT/n" | grep -v "^ok"
 node tools/test/live4.mjs "$OUT/n" | grep -v "^ok"
 node tools/test/live5.mjs "$OUT/n" | grep -v "^ok"
 node tools/test/live6.mjs "$OUT/n" | grep -v "^ok"
+node tools/test/live7.mjs "$OUT/n" | grep -v "^ok"
+node tools/test/live8.mjs "$OUT/n" | grep -v "^ok"
 bash tools/test/stop.sh

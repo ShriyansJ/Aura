@@ -147,7 +147,7 @@ export default function Boards() {
               </header>
               {tags.length > 0 && (
                 <div className="flex flex-none gap-1.5 overflow-x-auto px-6 pb-3">
-                  {tags.map((t) => <button key={t} aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)} className={`rounded-full px-3 py-1 whitespace-nowrap transition-colors ${tag === t ? 'bg-accent text-(--on-accent)' : 'bg-fill hover:bg-fill2'}`}>{t}</button>)}
+                  {tags.map((t) => <button key={t} aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)} className={`rounded-full px-3 py-1 whitespace-nowrap transition-colors ${tag === t ? 'bg-ink text-tint' : 'bg-fill hover:bg-fill2'}`}>{t}</button>)}
                 </div>
               )}
               <Wall
@@ -383,7 +383,7 @@ function PagePicker({ page, close, keep }: { page: NonNullable<Gathered['page']>
             return (
               <button key={p.file} aria-pressed={sel} aria-label={`Picture ${i + 1}`} className={`absolute overflow-hidden rounded-xl ${sel ? 'ring-3 ring-accent ring-inset' : ''}`} style={{ left: s.x, top: s.y, width: s.w, height: s.h }} onClick={() => setOn((o) => { const n = new Set(o); n.delete(p.file) || n.add(p.file); return n; })}>
                 <img src={fileUrl(p.thumb)} alt="" draggable={false} className={`size-full object-cover ${sel ? 'scale-95 rounded-lg' : ''} transition-transform`} />
-                {sel && <span className="absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-accent text-(--on-accent)"><Check size={14} weight="bold" /></span>}
+                {sel && <span className="absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-ink text-tint"><Check size={14} weight="bold" /></span>}
               </button>
             );
           })}

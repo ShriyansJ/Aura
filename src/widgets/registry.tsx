@@ -30,7 +30,7 @@ export interface WidgetDef {
 }
 
 export const widgets: Record<string, WidgetDef> = {
-  clock: { title: 'Clock', about: 'Time and date in seven styles', icon: ClockIcon, view: Clock, size: [300, 148], min: [180, 96] },
+  clock: { title: 'Clock', about: 'Time and date in eight styles', icon: ClockIcon, view: Clock, size: [300, 148], min: [180, 96] },
   weather: { title: 'Weather', about: 'Current conditions and the next few days', icon: CloudSun, view: Weather, size: [250, 148], min: [200, 120] },
   music: { title: 'Music', about: 'Controls whatever is playing on this PC', icon: MusicNote, view: Music, size: [330, 172], min: [250, 92] },
   lyrics: { title: 'Lyrics', about: 'Follows along with what is playing', icon: MusicNotes, view: Lyrics, size: [330, 200], min: [220, 110] },
@@ -47,7 +47,7 @@ export const widgets: Record<string, WidgetDef> = {
   countdown: { title: 'Countdown', about: 'Days until an event', icon: HourglassMedium, view: Countdown, size: [210, 118], min: [150, 96] },
   moon: { title: 'Moon', about: 'Phase, illumination and what comes next', icon: MoonIcon, view: Moon, size: [230, 104], min: [180, 84] },
   calendar: { title: 'Calendar', about: 'The month at a glance', icon: CalendarBlank, view: Calendar, size: [260, 270], min: [220, 230] },
-  photos: { title: 'Photos', about: 'Your pictures as prints or a slideshow', icon: ImageSquare, view: Photos, size: [280, 220], min: [140, 120] },
+  photos: { title: 'Photos', about: 'Your pictures as prints, a board or a slideshow', icon: ImageSquare, view: Photos, size: [280, 220], min: [140, 120] },
   notes: { title: 'Note', about: 'A page that saves as you type', icon: NotePencil, view: Notes, size: [250, 200], min: [150, 100] },
   system: { title: 'System', about: 'Processor, memory and disk', icon: Cpu, view: System, size: [250, 140], min: [200, 116] },
   volume: { title: 'Volume', about: 'Every program and the speakers, each with its own slider', icon: SpeakerHigh, view: VolumeWidget, size: [280, 250], min: [210, 120] },
@@ -57,4 +57,4 @@ export const widgets: Record<string, WidgetDef> = {
   battery: { title: 'Battery', about: 'Charge level and state', icon: BatteryCharging, view: Battery, size: [170, 96], min: [140, 84] },
 };
 /** Widgets that draw their own surface instead of a glass panel. */
-export const bare = (kind: string, config: Record<string, any>) => (kind === 'photos' && config.style !== 'panel' && !!config.images?.length) || (kind === 'clock' && !!config.bare);
+export const bare = (kind: string, config: Record<string, any>) => (kind === 'photos' && !['panel', 'board'].includes(config.style) && !!config.images?.length) || (kind === 'clock' && !!config.bare);

@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { emit } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open, save } from '@tauri-apps/plugin-dialog';
-import { AppWindow, Bell, Cat, ChatCircle, CirclesFour, Cube, Desktop as DesktopIcon, DiscordLogo, GameController, Gauge, GearSix, Info, Image as ImageIcon, MusicNote, PaintBrush, Palette, PencilSimple, Plus, PuzzlePiece, Toolbox, Trash, Waveform, type Icon } from '@phosphor-icons/react';
-import sheet from '../../shared/companions.json';
+import { PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import { boot, call, fileUrl, report, run } from '../lib/bridge';
 import { monitors, patch, useEvent, useRecords, useSettings } from '../lib/store';
 import { resolve, themes, type DisplayFace } from '../theme/theme';
@@ -12,13 +11,16 @@ import { Frame } from '../ui/Frame';
 import { Tools } from './tools';
 import { tools } from '../apps/tools';
 import type { Power } from '../apps/Quick';
-import { Sprite } from '../surfaces/Companion';
 import type { WidgetRow } from '../surfaces/Desktop';
 import { widgets } from '../widgets/registry';
 import { clockStyles } from '../widgets/time';
 import { PlacePicker } from '../widgets/weather';
 import { Discord, Messages, Music, Notifications } from './connections';
-import { applyTheme, Materials, Themes, Thumb, Wallpapers } from './gallery';
+import { applyTheme } from '../theme/apply';
+import { Materials, Thumb, Wallpapers } from './gallery';
+import { LooksPage } from './looks';
+import { CatPage } from './cat';
+import { FocusPage } from './focus';
 import { bind, Group, Line, MonitorPick, pct, px } from './parts';
 
 const TIMES = (n: number) => `${n.toFixed(2).replace(/0$/, '')}x`;
@@ -30,7 +32,9 @@ function General() {
     <>
       <Group>
         {b.toggle('launchAtStartup', 'Start with Windows', 'Adds AURA to your startup apps. It opens quietly in the tray.')}
-        {b.toggle('autoHideTaskbar', 'Auto-hide the Windows taskbar', "Turns on the taskbar's own auto-hide, so the dock has the edge to itself. Your previous setting is saved and comes back when this is off.")}
+        <Line name="Windows taskbar" about={s.general.hideTaskbar ? 'Gone while AURA runs, so the dock has the bottom to itself. It comes back when AURA closes, or from the right-click menu of the dock.' : s.general.autoHideTaskbar ? 'Slides away until the pointer reaches the edge.' : 'Left as it is.'}>
+          <Segmented label="Windows taskbar" value={s.general.hideTaskbar ? 'hide' : s.general.autoHideTaskbar ? 'auto' : 'show'} options={[{ id: 'show', name: 'Show' }, { id: 'auto', name: 'Auto-hide' }, { id: 'hide', name: 'Hide' }]} onChange={(v) => patch({ general: { hideTaskbar: v === 'hide', autoHideTaskbar: v === 'auto' } })} />
+        </Line>
         {b.toggle('hour24', '24-hour clock')}
         {b.toggle('reducedMotion', 'Reduce motion', 'Turns off movement and desktop effects. AURA also follows the Windows setting.')}
       </Group>
@@ -46,6 +50,9 @@ function General() {
           </div>
         </Line>
         <Line name="Reset all settings" about="Widgets, notes and history are kept."><Confirm label="Reset" act={() => run('settings_reset')} /></Line>
+      </Group>
+      <Group>
+        <Line name="Quit AURA" about="Closes everything and brings the Windows taskbar back."><button className="btn" onClick={() => run('app_quit')}>Quit</button></Line>
       </Group>
     </>
   );
@@ -91,7 +98,7 @@ function DesktopPage() {
   const s = useSettings();
   const b = bind('desktop', s);
   const all = monitors.use();
-  const fx = resolve(s).theme.effect;
+  const fx = s.desktop.effect ?? resolve(s).theme.effect;
   return (
     <>
       <Group>
@@ -100,7 +107,7 @@ function DesktopPage() {
         {b.toggle('allowOverlap', 'Allow overlapping widgets', 'Off means a dropped widget moves to the nearest free space.')}
         {b.slider('snap', 'Snap to grid', 1, 32, 1, px)}
       </Group>
-      <Group title="Effects" note={fx === 'none' ? 'The current theme has no moving effect.' : `The current theme adds ${fx}. Clicks pass straight through.`}>
+      <Group title="Effects" note={fx === 'none' ? 'Nothing is moving now. Choose what does under Looks.' : `Now showing ${fx}. Clicks pass straight through.`}>
         {b.toggle('effects', 'Desktop effects')}
         {b.slider('effectsDensity', 'Amount', 0.1, 1, 0.05, pct)}
       </Group>
@@ -153,10 +160,10 @@ function Notch() {
   const b = bind('notch', s);
   return (
     <>
-      <Group note="Rests at the top of the screen and opens when the pointer reaches it.">
+      <Group note="Rests at the top of the screen and opens when the pointer reaches it. Drop files on it to keep them on the shelf.">
         {b.toggle('enabled', 'Show the notch')}
         <MonitorPick module="notch" />
-        {b.pick('idle', 'At rest', [{ id: 'line', name: 'Thin line' }, { id: 'capsule', name: 'Small capsule' }])}
+        {b.pick('idle', 'With nothing going on', [{ id: 'capsule', name: 'The time' }, { id: 'line', name: 'Thin line' }], 'Over a maximised program it is always a thin line.')}
         {b.toggle('autoHide', 'Invisible at rest', 'Nothing is drawn until you point at it.')}
       </Group>
       <Group title="Contents">
@@ -164,12 +171,11 @@ function Notch() {
         {b.toggle('showFocus', 'Focus session')}
         {b.toggle('showLyrics', 'Lyrics', 'Needs lyrics to be on under Music.')}
         {b.toggle('showDiscord', 'Discord call', 'Needs a connection under Discord.')}
-        {b.toggle('showClock', 'Clock')}
+        {b.toggle('showClock', 'Date and time')}
       </Group>
       <Group title="Shape and movement">
         {b.slider('position', 'Position across the screen', 0, 1, 0.01, pct)}
-        {b.slider('width', 'Width', 320, 720, 10, px)}
-        {b.slider('height', 'Height', 52, 110, 2, px)}
+        {b.slider('width', 'Width', 420, 720, 10, px)}
         {b.slider('opacity', 'Opacity', 0.3, 1, 0.05, pct)}
         {b.pick('animation', 'Animation', [{ id: 'spring', name: 'Springy' }, { id: 'smooth', name: 'Smooth' }, { id: 'none', name: 'Instant' }])}
         {b.slider('trigger', 'Trigger depth', 1, 30, 1, px, undefined, 'How close to the top edge the pointer must get.')}
@@ -221,9 +227,16 @@ function Dock() {
         <MonitorPick module="dock" />
         {b.pick('edge', 'Position', [{ id: 'bottom', name: 'Bottom' }, { id: 'left', name: 'Left' }, { id: 'right', name: 'Right' }, { id: 'top', name: 'Top' }])}
         {b.pick('layer', 'Stays', [{ id: 'top', name: 'Above windows' }, { id: 'desktop', name: 'On the desktop' }])}
-        {b.toggle('autoHide', 'Hide until the pointer reaches the edge')}
+        {b.toggle('hideMaximised', 'Hide while a program is maximised', 'Move the pointer to the edge to bring it back.')}
+        {b.toggle('autoHide', 'Always hide until the pointer reaches the edge')}
         {b.toggle('showRunning', 'Show running apps that are not pinned')}
-        {b.toggle('showClock', 'Show the time')}
+        {b.toggle('showClock', 'Show volume and the time')}
+        {b.toggle('panel', 'Show a bar behind the icons', 'When off, only the icons are shown.')}
+        {b.toggle('badges', 'Show how many notifications are waiting', s.notifications.enabled ? 'Counts what Windows passed on, which can differ from the number in the app. Clears when you open the app.' : 'Needs notifications, which are off. Turn them on under Notifications.')}
+      </Group>
+      <Group title="Folders" note="Drop a folder on the dock to pin it.">
+        {b.toggle('stacks', 'Open folders on the dock itself', 'Shows what is inside above the dock. When off, folders open in File Explorer.')}
+        {s.dock.stacks && b.pick('stackSort', 'Order', [{ id: 'new', name: 'Newest first' }, { id: 'name', name: 'By name' }])}
       </Group>
       <Group title="Size and feel">
         {b.slider('iconSize', 'Icon size', 28, 80, 1, px)}
@@ -236,37 +249,6 @@ function Dock() {
         {b.slider('blur', 'Blur', 0, 60, 1, px, look.material.blur)}
       </Group>
       <Group title="Add to the dock"><AppPicker /></Group>
-    </>
-  );
-}
-
-function CompanionPage() {
-  const s = useSettings();
-  const b = bind('companion', s);
-  const current = s.companion.character ?? resolve(s).theme.companion;
-  const [hover, setHover] = useState<string | null>(null);
-  return (
-    <>
-      <div className="mb-5 grid grid-cols-5 gap-2">
-        {sheet.characters.map((c) => (
-          <button key={c.id} aria-pressed={current === c.id} onPointerEnter={() => setHover(c.id)} onPointerLeave={() => setHover(null)} onClick={() => patch({ companion: { character: c.id } })} className={`grid justify-items-center rounded-xl pt-1 pb-2 transition-colors ${current === c.id ? 'bg-fill2 shadow-[0_0_0_2px_rgb(var(--accent))]' : 'hover:bg-fill'}`}>
-            <Sprite id={c.id} anim={hover === c.id ? 'celebrate' : current === c.id ? 'pet' : 'sit'} scale={1.5} />
-            <span>{c.name}</span><span className="text-[0.72rem] text-dim capitalize">{c.species}</span>
-          </button>
-        ))}
-      </div>
-      {s.companion.character && <button className="btn mb-4" onClick={() => patch({ companion: { character: null } })}>Let the theme choose</button>}
-      <Group note="Drag it anywhere, or click to pet it. It works while you focus and celebrates when you finish.">
-        {b.toggle('enabled', 'Show the companion')}
-        <MonitorPick module="companion" />
-        {b.pick('layer', 'Stays', [{ id: 'top', name: 'Above windows' }, { id: 'desktop', name: 'On the desktop' }])}
-        {b.pick('size', 'Size', [{ id: 2, name: 'Small' }, { id: 3, name: 'Medium' }, { id: 4, name: 'Large' }] as any)}
-        {b.toggle('wander', 'Walk around')}
-        {b.toggle('followCursor', 'Follow the pointer')}
-        {b.slider('frequency', 'Liveliness', 0.1, 1, 0.05, pct)}
-        {b.toggle('speech', 'Speech bubbles')}
-        <Line name="Put it back" about="Returns it to its spot on the dock."><button className="btn" onClick={() => { patch({ monitors: Object.fromEntries(Object.entries(s.monitors).filter(([, v]: any) => v.companion).map(([k]) => [k, { companion: null }])) }); setTimeout(() => run('surfaces_reconcile'), 200); }}>Reset position</button></Line>
-      </Group>
     </>
   );
 }
@@ -341,7 +323,7 @@ function About() {
       <div className="display mb-1 text-4xl">AURA</div>
       <p className="mb-6 text-dim">{info && `Version ${info.version}${info.debug ? ' (development build)' : ''}`}</p>
       <Group title="Credits">
-        <Line name="Wallpapers and companions" about="Made for AURA. The scenes are rendered in Blender and the companions are drawn pixel by pixel." />
+        <Line name="Wallpapers, cats and pointers" about="Made for AURA. The scenes are rendered in Blender, and the cats and pointers are drawn pixel by pixel." />
         <Line name="Weather" about="Open-Meteo.com, CC BY 4.0" />
         <Line name="Image tools" about="Background removal by U²-Net (Apache 2.0). Enlarging by Real-ESRGAN (BSD 3-Clause). Both run on this PC." />
         <Line name="Drawing" about="Pen strokes by perfect-freehand (MIT)." />
@@ -351,32 +333,19 @@ function About() {
   );
 }
 
-type Page = [id: string, name: string, icon: Icon, view: () => ReactNode, title?: string];
-const pages: (Page | null)[] = [
-  ['general', 'General', GearSix, General],
-  null,
-  ['themes', 'Themes', Palette, Themes],
-  ['appearance', 'Appearance', PaintBrush, Appearance],
-  ['wallpapers', 'Wallpapers', ImageIcon, Wallpapers],
-  ['materials', 'Materials', Cube, Materials],
-  null,
-  ['desktop', 'Desktop', DesktopIcon, DesktopPage],
-  ['widgets', 'Widgets', PuzzlePiece, Widgets],
-  ['notch', 'Notch', Waveform, Notch],
-  ['dock', 'Dock', AppWindow, Dock],
-  ['companion', 'Companion', Cat, CompanionPage],
-  null,
-  ['music', 'Music', MusicNote, Music],
-  ['discord', 'Discord', DiscordLogo, Discord],
-  ['messages', 'Messages', ChatCircle, Messages],
-  ['notifications', 'Notifications', Bell, Notifications],
-  null,
-  ['tools', 'Tools', Toolbox, Tools],
-  ['gaming', 'Gaming', GameController, Gaming],
-  ['system', 'System', CirclesFour, System],
-  ['performance', 'Performance', Gauge, Performance],
-  ['about', 'About', Info, About],
+type Page = [id: string, name: string, view: (p: { go: (page: string) => void }) => ReactNode];
+/** The bar along the bottom, and the pages behind each name. */
+const places: [string, Page[]][] = [
+  ['Home', [['general', 'General', General], ['tools', 'Tools', Tools], ['about', 'About', About]]],
+  ['Space', [['desktop', 'Desktop', DesktopPage], ['notch', 'Notch', Notch], ['dock', 'Dock', Dock]]],
+  ['Focus', [['focus', 'Focus', FocusPage]]],
+  ['Cat', [['companion', 'Cat', CatPage]]],
+  ['Widgets', [['widgets', 'Widgets', Widgets]]],
+  ['Looks', [['themes', 'Looks', LooksPage], ['wallpapers', 'Wallpapers', Wallpapers], ['materials', 'Glass', Materials], ['appearance', 'Details', Appearance]]],
+  ['Connect', [['music', 'Music', Music], ['discord', 'Discord', Discord], ['messages', 'Messages', Messages], ['notifications', 'Notifications', Notifications]]],
+  ['Boost', [['performance', 'Performance', Performance], ['gaming', 'Gaming', Gaming], ['system', 'System', System]]],
 ];
+const known = (id?: string | null) => places.some(([, pages]) => pages.some((p) => p[0] === id));
 
 function Welcome() {
   const s = useSettings();
@@ -394,7 +363,7 @@ function Welcome() {
         ))}
       </div>
       <div className="mb-6 divide-y divide-line">
-        {b.toggle('autoHideTaskbar', 'Auto-hide the Windows taskbar', 'Gives the dock the bottom edge. Turn it off to put the taskbar back.')}
+        {b.toggle('hideTaskbar', 'Hide the Windows taskbar', 'Leaves only the dock at the bottom. The taskbar comes back when AURA closes.')}
         {b.toggle('launchAtStartup', 'Start with Windows')}
       </div>
       <button className="btn primary w-fit !px-6 !py-2.5 text-[0.95rem]" onClick={() => { patch({ general: { onboarded: true } }); void getCurrentWindow().close(); }}>Go to my desktop</button>
@@ -404,32 +373,34 @@ function Welcome() {
 
 export default function Settings() {
   const s = useSettings();
-  const [page, setPage] = useState(boot.page && pages.some((p) => p?.[0] === boot.page) ? boot.page : 'themes');
-  useEvent<string>('settings:page', useCallback((p) => setPage(p), []));
-  const found = pages.find((p) => p?.[0] === page) as Page;
-  const View = found[3];
-  const welcome = !s.general.onboarded;
+  const [page, setPage] = useState(known(boot.page) ? boot.page! : 'themes');
+  useEvent<string>('settings:page', useCallback((p) => known(p) && setPage(p), []));
+  // Each place opens on the page last seen there.
+  const last = useRef<Record<string, string>>({});
+  const [place, pages] = places.find(([, l]) => l.some((p) => p[0] === page))!;
+  last.current[place] = page;
+  const [, name, View] = pages.find((p) => p[0] === page)!;
+  // These two lay out their own heading.
+  const bare = page === 'companion' || page === 'themes';
   return (
     <Frame>
-      {welcome ? (
+      {!s.general.onboarded ? (
         <div className="size-full overflow-auto"><Welcome /></div>
       ) : (
-        <div className="flex h-full">
-          <nav aria-label="Settings" className="flex w-52 flex-none flex-col overflow-auto border-r border-line px-2.5 pt-4 pb-3">
-            <div className="display mb-3 px-2.5 text-lg" data-tauri-drag-region>AURA</div>
-            {pages.map((p, i) => {
-              if (!p) return <i key={i} className="my-1.5 h-px flex-none" />;
-              const I = p[2];
-              const on = p[0] === page;
-              return <button key={p[0]} aria-current={on ? 'page' : undefined} onClick={() => setPage(p[0])} className={`flex h-7.5 flex-none items-center gap-2.5 rounded-lg px-2.5 text-left transition-colors ${on ? 'bg-fill2' : 'text-dim hover:bg-fill hover:text-ink'}`}><I size={17} weight={on ? 'fill' : 'regular'} className={on ? 'text-accent' : ''} />{p[1]}</button>;
-            })}
-          </nav>
-          <main key={page} className="mt-10 min-w-0 flex-1 overflow-auto px-9 pt-1 pb-10">
-            <div className="mx-auto max-w-3xl animate-[fade_.25s]">
-              <h1 className="display mb-4 text-[1.7rem] leading-tight font-[300]">{found[1]}</h1>
-              <View />
+        <div className="relative h-full">
+          <main key={page} className="h-full overflow-x-hidden overflow-y-auto px-10 pt-5 pb-24">
+            <div className={`mx-auto animate-[fade_.25s] ${bare || place === 'Looks' ? 'max-w-5xl' : 'max-w-3xl'}`}>
+              {!bare && (
+                <header className="mb-5 flex min-h-8 items-center gap-1 pr-32">
+                  {pages.length > 1 ? <div role="tablist" aria-label={place} className="-ml-2.5 flex flex-wrap items-baseline">{pages.map((p) => <button key={p[0]} role="tab" aria-selected={p[0] === page} onClick={() => setPage(p[0])} className={`px-2.5 transition-colors ${p[0] === page ? 'text-[1.5rem] font-[420]' : 'text-[1.02rem] text-dim hover:text-ink'}`}>{p[1]}</button>)}</div> : <h1 className="text-[1.5rem] font-[420]">{name}</h1>}
+                </header>
+              )}
+              <View go={setPage} />
             </div>
           </main>
+          <nav aria-label="Settings" className="absolute bottom-5 left-1/2 flex -translate-x-1/2 gap-0.5 rounded-full bg-tint p-1.5 shadow-xl ring-1 shadow-black/40 ring-line">
+            {places.map(([n, l]) => <button key={n} aria-current={n === place ? 'page' : undefined} onClick={() => setPage(last.current[n] ?? l[0][0])} className={`rounded-full px-4.5 py-2 transition-colors ${n === place ? 'bg-ink font-[450] text-tint' : 'text-dim hover:bg-fill hover:text-ink'}`}>{n}</button>)}
+          </nav>
         </div>
       )}
     </Frame>

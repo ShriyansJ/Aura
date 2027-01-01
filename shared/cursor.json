@@ -1,0 +1,14 @@
+{
+ "arrow": ["o..........","oo.........","o#o........","o##o.......","o###o......","o####o.....","o#####o....","o######o...","o###oooo...","o#o##o.....","oo.o#o.oo..","...o#oo##o.","...o##oo#o.","....o###o..",".....ooo..."],
+ "hand": ["...oo......","..o##o.....","..o##o.....","..o##ooo...","..o##o#oo..",".oo##o#o#o.","o#o######o.","o########o.","o########o.",".o######o..",".o######o..","..oooooo..."],
+ "styles": [
+  { "id": "cherry", "name": "Cherry", "a": "#ff5c7c", "b": "#b3123f" },
+  { "id": "coral", "name": "Coral", "a": "#ff9a8b", "b": "#d9483f" },
+  { "id": "honey", "name": "Honey", "a": "#ffd24a", "b": "#e0731d" },
+  { "id": "clover", "name": "Clover", "a": "#8fe07a", "b": "#1d8f4e" },
+  { "id": "lagoon", "name": "Lagoon", "a": "#7df0ea", "b": "#1284a8" },
+  { "id": "cobalt", "name": "Cobalt", "a": "#7fa2ff", "b": "#2733c4" },
+  { "id": "cocoa", "name": "Cocoa", "a": "#d9a884", "b": "#7a4428" },
+  { "id": "slate", "name": "Slate", "a": "#a9bbe0", "b": "#47587f" }
+ ]
+}

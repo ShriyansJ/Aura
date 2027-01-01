@@ -8,21 +8,16 @@ export interface Theme {
   accent2: string;
   tint: string;
   text: string;
-  tone: 'dark' | 'light';
   material: MaterialKind;
   radius: number;
-  display: DisplayFace;
-  clock: ClockStyle;
-  dock: 'capsule' | 'slab' | 'split';
-  notch: 'drop' | 'capsule' | 'bar';
   effect: Effect;
   companion: string;
   wallpaper: string;
 }
 export type DisplayFace = 'lexend' | 'fraunces' | 'pixel' | 'wide';
-export type ClockStyle = 'thin' | 'dots' | 'pixel' | 'serif' | 'day' | 'wide' | 'stack';
+export type ClockStyle = 'thin' | 'dots' | 'pixel' | 'serif' | 'day' | 'wide' | 'stack' | 'chrome';
 export type Effect = 'none' | 'petals' | 'leaves' | 'rain' | 'snow' | 'stars' | 'fog' | 'dust' | 'fireflies';
-export type MaterialKind = 'frosted' | 'clear' | 'dark' | 'light' | 'smoked' | 'acrylic' | 'metallic' | 'soft' | 'solid';
+export type MaterialKind = 'frosted' | 'clear' | 'dark' | 'light' | 'smoked' | 'acrylic' | 'metallic' | 'soft' | 'solid' | 'champagne' | 'pearl' | 'blush' | 'aurora' | 'neon';
 
 export const themes = themesJson as Theme[];
 export const themeOf = (id: string) => themes.find((t) => t.id === id) ?? themes[6];
@@ -36,17 +31,61 @@ export interface Material {
   shadow: number;
 }
 const m = (opacity: number, blur: number, saturation: number, brightness: number, border: number, shadow: number): Material => ({ opacity, blur, saturation, brightness, border, shadow });
-/** `shift` moves the theme tint toward black or white before it is laid over the blurred wallpaper. */
-export const materials: Record<MaterialKind, { name: string; about: string; base: Material; shift: [number, number] }> = {
-  frosted: { name: 'Frosted glass', about: 'Heavy blur, medium tint', base: m(0.52, 24, 1.35, 1, 0.5, 0.5), shift: [0, 0] },
-  clear: { name: 'Clear glass', about: 'The scene shows through', base: m(0.52, 9, 1.25, 1, 0.75, 0.4), shift: [0, 0] },
-  dark: { name: 'Dark glass', about: 'Deep and high contrast', base: m(0.72, 22, 1.2, 0.8, 0.35, 0.65), shift: [0, 0.6] },
-  light: { name: 'Light glass', about: 'Bright, with dark text', base: m(0.66, 26, 1.3, 1.1, 0.85, 0.35), shift: [1, 0.86] },
-  smoked: { name: 'Smoked glass', about: 'Muted, low saturation', base: m(0.62, 16, 0.7, 0.66, 0.25, 0.6), shift: [0, 0.3] },
-  acrylic: { name: 'Acrylic', about: 'Vivid blur with fine grain', base: m(0.46, 40, 1.9, 1.05, 0.3, 0.45), shift: [0, 0] },
-  metallic: { name: 'Metallic', about: 'Brushed sheen', base: m(0.8, 12, 0.5, 0.95, 0.9, 0.7), shift: [0, 0] },
-  soft: { name: 'Soft translucent', about: 'No hard edges', base: m(0.44, 48, 1.3, 1.02, 0.08, 0.25), shift: [0, 0] },
-  solid: { name: 'Solid minimal', about: 'Opaque and quiet', base: m(1, 0, 1, 1, 0.15, 0.35), shift: [0, 0] },
+const LIT = 'linear-gradient(180deg, rgb(255 255 255 / calc(var(--g-border) * 0.62)), rgb(255 255 255 / calc(var(--g-border) * 0.2)) 45%, rgb(255 255 255 / calc(var(--g-border) * 0.28)))';
+const PLAIN = 'linear-gradient(transparent, transparent)';
+/** `hue` pulls the theme's tint toward a colour of the material's own. `edge`, `wash` and `glow` are its rim, the light
+ *  inside it, and its shadows. */
+export interface MaterialDef {
+  name: string;
+  about: string;
+  base: Material;
+  hue?: [string, number];
+  edge?: string;
+  wash?: string;
+  glow?: string;
+}
+export const materials: Record<MaterialKind, MaterialDef> = {
+  frosted: { name: 'Glass', about: 'Heavy blur, medium tint', base: m(0.52, 24, 1.35, 1, 0.5, 0.5) },
+  clear: {
+    name: 'Crystal', about: 'Clear, with a bright double rim', base: m(0.52, 9, 1.25, 1, 0.75, 0.4),
+    edge: 'linear-gradient(165deg, rgb(255 255 255 / calc(var(--g-border) * 1.05)), rgb(255 255 255 / calc(var(--g-border) * 0.4)) 40%, rgb(255 255 255 / calc(var(--g-border) * 0.8)))',
+    wash: 'linear-gradient(170deg, rgb(255 255 255 / 0.1), transparent 34%)', glow: 'inset 0 0 0 4px rgb(255 255 255 / 0.05)',
+  },
+  dark: { name: 'Midnight', about: 'Almost black, no rim', base: m(0.92, 22, 1.1, 0.7, 0.07, 0.65), hue: ['#08080b', 0.88] },
+  metallic: {
+    name: 'Metal', about: 'Black with polished edges', base: m(0.9, 14, 0.5, 0.9, 1, 0.75), hue: ['#0b0b0e', 0.88],
+    edge: 'conic-gradient(from 300deg, #ffffff, #7c828c 9%, #2a2c32 20%, #aab0ba 32%, #f4f6fa 43%, #6d737d 52%, #26282e 68%, #c9ced6 84%, #ffffff)',
+    wash: 'linear-gradient(118deg, rgb(255 255 255 / 0.1), transparent 26%, rgb(255 255 255 / 0.045) 54%, transparent 76%)',
+  },
+  champagne: {
+    name: 'Champagne', about: 'Warm black with gold edges', base: m(0.9, 16, 0.9, 0.9, 1, 0.65), hue: ['#14110a', 0.9],
+    edge: 'conic-gradient(from 320deg, #ffdf9e, #7a5f30 14%, #b48a48 30%, #6b5229 46%, #e8bf78 62%, #6b5229 78%, #f3cd8a 92%, #ffdf9e)',
+    wash: 'radial-gradient(70% 60% at 30% 0%, rgb(224 178 100 / 0.15), transparent)',
+  },
+  pearl: {
+    name: 'Pearl', about: 'Edges that shift colour', base: m(0.84, 22, 1.2, 0.9, 1, 0.55), hue: ['#101119', 0.84],
+    edge: 'conic-gradient(from 210deg, #ff9fce, #b7a2ff 18%, #84c8ff 34%, #8ff0cf 50%, #f4efb4 64%, #ffb7a0 80%, #ff9fce)',
+    wash: 'radial-gradient(80% 70% at 0% 100%, rgb(255 150 210 / 0.11), transparent), radial-gradient(80% 70% at 100% 0%, rgb(130 220 240 / 0.12), transparent)',
+  },
+  blush: {
+    name: 'Blush', about: 'Rose all the way through', base: m(0.9, 24, 1.2, 1, 1, 0.55), hue: ['#6c2c48', 0.94],
+    edge: 'linear-gradient(180deg, #f7a6c4, #c06a8c 45%, #d98aa8)',
+    wash: 'linear-gradient(180deg, rgb(255 150 190 / 0.2), transparent 30%)',
+  },
+  aurora: {
+    name: 'Aurora', about: 'Northern light along the top', base: m(0.88, 26, 1.3, 0.9, 1, 0.65), hue: ['#0c0e1c', 0.9],
+    edge: 'linear-gradient(180deg, #7fe3dc, rgb(110 130 220 / 0.5) 38%, rgb(90 90 150 / 0.22))',
+    wash: 'radial-gradient(60% 62% at 80% 0%, rgb(38 168 160 / 0.42), transparent), radial-gradient(62% 72% at 22% 0%, rgb(58 104 205 / 0.44), transparent), radial-gradient(70% 60% at 62% 58%, rgb(104 70 190 / 0.24), transparent)',
+  },
+  neon: {
+    name: 'Neon', about: 'A lit border on black', base: m(0.93, 18, 1, 0.8, 1, 0.55), hue: ['#05080c', 0.9],
+    edge: 'linear-gradient(150deg, #7df6ff, #2bd0e2 45%, #58e9f6)', glow: 'inset 0 0 14px rgb(60 220 240 / 0.34), inset 0 0 3px rgb(120 240 255 / 0.5)',
+  },
+  light: { name: 'Light', about: 'Bright, with dark text', base: m(0.66, 26, 1.3, 1.1, 0.85, 0.35), hue: ['#ffffff', 0.86] },
+  smoked: { name: 'Smoked', about: 'Muted, low saturation', base: m(0.62, 16, 0.7, 0.66, 0.25, 0.6), hue: ['#000000', 0.15] },
+  acrylic: { name: 'Acrylic', about: 'Vivid blur with fine grain', base: m(0.46, 40, 1.9, 1.05, 0.3, 0.45) },
+  soft: { name: 'Soft', about: 'No hard edges', base: m(0.44, 48, 1.3, 1.02, 0.08, 0.25) },
+  solid: { name: 'Solid', about: 'Opaque and quiet', base: m(1, 0, 1, 1, 0.15, 0.35) },
 };
 
 type Rgb = [number, number, number];
@@ -81,6 +120,8 @@ export interface Look {
   radius: number;
   display: DisplayFace;
   clock: ClockStyle;
+  /** Windows stay dark whatever the panels are made of. */
+  frame: string;
 }
 
 export function resolve(s: Pick<Settings, 'theme' | 'appearance' | 'material'>): Look {
@@ -89,11 +130,8 @@ export function resolve(s: Pick<Settings, 'theme' | 'appearance' | 'material'>):
   const def = materials[kind];
   const material = { ...def.base };
   for (const k of Object.keys(material) as (keyof Material)[]) if (typeof s.material[k] === 'number') material[k] = s.material[k];
-  // A dark tint under "light" glass (or the reverse) is pushed most of the way; otherwise only as far as needed.
   const base = hex(theme.tint);
-  const [white, amount] = def.shift;
-  const flips = white ? theme.tone === 'dark' : amount > 0 && theme.tone === 'light';
-  const tint = mix(base, white ? [255, 255, 255] : [0, 0, 0], flips ? 0.86 : white ? 0.3 : amount * 0.5);
+  const tint = def.hue ? mix(base, hex(def.hue[0]), def.hue[1]) : base;
   const light = luminance(tint) > 0.3;
   const wanted = hex(theme.text);
   const text = contrast(wanted, tint) >= 7 ? wanted : mix(light ? [0, 0, 0] : [255, 255, 255], hex(theme.accent), 0.08);
@@ -110,8 +148,9 @@ export function resolve(s: Pick<Settings, 'theme' | 'appearance' | 'material'>):
     onAccent: contrast([255, 255, 255], accent) > contrast([18, 12, 24], accent) ? '#ffffff' : '#120c18',
     light,
     radius: s.appearance.radius ?? theme.radius,
-    display: s.appearance.display ?? theme.display,
-    clock: s.appearance.clock ?? theme.clock,
+    display: s.appearance.display ?? 'lexend',
+    clock: s.appearance.clock ?? (kind === 'metallic' ? 'chrome' : 'dots'),
+    frame: toHex(light ? tint : mix(base, [0, 0, 0], 0.5)),
   };
 }
 
@@ -131,6 +170,9 @@ export function cssVars(l: Look): Record<string, string> {
     '--g-bright': String(g.brightness),
     '--g-border': String(g.border),
     '--g-shadow': String(g.shadow),
+    '--g-edge': materials[l.kind].edge ?? LIT,
+    '--g-wash': materials[l.kind].wash ?? PLAIN,
+    '--g-glow': materials[l.kind].glow ?? '0 0 #0000',
     '--display': { lexend: '"Lexend Variable"', fraunces: '"Fraunces Variable"', pixel: '"Pixelify Sans"', wide: '"Lexend Variable"' }[l.display],
   };
 }

@@ -5,10 +5,10 @@ import { Segmented, Slider, Toggle } from '../ui/controls';
 
 export function Group({ title, note, children }: { title?: string; note?: ReactNode; children: ReactNode }) {
   return (
-    <section className="mb-7">
-      {title && <h3 className="mb-1 text-[0.95rem] font-[450]">{title}</h3>}
-      {note && <p className="mb-2 max-w-[62ch] text-dim">{note}</p>}
-      <div className="divide-y divide-line">{children}</div>
+    <section className="mb-6">
+      {title && <h3 className="mb-1 pl-1 text-[0.95rem] font-[450]">{title}</h3>}
+      {note && <p className="mb-2.5 max-w-[66ch] pl-1 text-dim">{note}</p>}
+      <div className="panel divide-y divide-line px-5">{children}</div>
     </section>
   );
 }

@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, DownloadSimple, Heart, MagnifyingGlass, Trash } from '@phosphor-icons/react';
+import { useCallback, useEffect, useState } from 'react';
+import { DownloadSimple, Heart, MagnifyingGlass, Trash } from '@phosphor-icons/react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { call, fileUrl, report, run } from '../lib/bridge';
 import { monitors, patch, useSettings } from '../lib/store';
 import { Glass } from '../theme/Glass';
-import { cssVars, materials, resolve, themes, type MaterialKind, type Theme } from '../theme/theme';
+import { cssVars, materials, resolve, themes, type MaterialKind } from '../theme/theme';
 import { Segmented } from '../ui/controls';
-import { Sprite } from '../surfaces/Companion';
 import { bind, Group, Line, pct, px } from './parts';
 
 const thumbs = new Map<string, Promise<string>>();
@@ -21,58 +20,7 @@ export function Thumb({ id, cmd = 'wallpaper_thumb', arg = 'id', className = '' 
   return <div className={`bg-fill2 bg-cover bg-center ${className}`} style={{ backgroundImage: src && `url("${src}")` }} />;
 }
 
-/** A small desktop in the theme's own colours and shapes. */
-function ThemeCard({ t, on, pick }: { t: Theme; on: boolean; pick: () => void }) {
-  const look = useMemo(() => resolve({ theme: t.id, appearance: { accent: null, radius: null, display: null, clock: null, scale: 1 }, material: { kind: null } } as any), [t.id]);
-  const r = look.radius * 0.34;
-  const panel = { background: `rgb(var(--tint) / ${Math.max(0.55, look.material.opacity)})`, borderRadius: r };
-  return (
-    <button aria-pressed={on} onClick={pick} className="group text-left" style={cssVars(look) as any}>
-      <div className={`relative aspect-video overflow-hidden rounded-xl transition-shadow ${on ? 'shadow-[0_0_0_2.5px_rgb(var(--accent))]' : 'group-hover:shadow-[0_0_0_2px_rgb(var(--text)/.5)]'}`}>
-        <Thumb id={t.wallpaper} className="size-full transition-transform duration-700 ease-out group-hover:scale-105" />
-        <div className="absolute top-[7%] left-[4%] px-[4%] py-[2.5%] leading-none text-ink" style={panel}>
-          <span className="display text-[0.95rem]" style={{ fontWeight: t.display === 'wide' ? 550 : 300 }}>21:47</span>
-          <i className="mt-1 block h-0.5 w-4 rounded bg-accent" />
-        </div>
-        <div className="absolute top-[34%] left-[4%] flex w-[25%] items-center gap-1 p-[1.5%]" style={panel}>
-          <i className="size-4 flex-none bg-accent" style={{ borderRadius: r * 0.6 }} /><span className="flex-1 space-y-0.75"><i className="block h-0.75 w-4/5 rounded bg-ink opacity-80" /><i className="block h-0.5 w-1/2 rounded bg-accent2" /></span>
-        </div>
-        <div className={`absolute bottom-[5%] left-1/2 flex -translate-x-1/2 gap-1 ${t.dock === 'split' ? '' : 'p-1'}`} style={t.dock === 'split' ? undefined : { ...panel, borderRadius: t.dock === 'slab' ? 3 : 9 }}>
-          {[0, 1, 2, 3, 4].map((i) => <i key={i} className="size-2.5" style={{ borderRadius: t.dock === 'split' ? 9 : 3, background: t.dock === 'split' ? `rgb(var(--tint) / .9)` : i % 2 ? 'rgb(var(--accent))' : 'rgb(var(--accent2))' }} />)}
-        </div>
-        <div className="absolute right-[3%] bottom-[2%]"><Sprite id={t.companion} anim="sit" scale={0.75} /></div>
-      </div>
-      <div className="mt-1.5 flex items-center gap-1.5 text-[rgb(var(--page-text))]">{t.name}{on && <Check size={14} weight="bold" />}</div>
-    </button>
-  );
-}
-
-export function applyTheme(t: Theme, keepWallpaper = false) {
-  // A theme is a complete look, so leftover overrides from the last one are cleared.
-  patch({
-    theme: t.id,
-    appearance: { accent: null, radius: null, display: null, clock: null },
-    material: { kind: null, opacity: null, blur: null, saturation: null, brightness: null, border: null, shadow: null },
-    companion: { character: null },
-    dock: { opacity: null, blur: null },
-    ...(!keepWallpaper && { wallpaper: { id: null } }),
-  });
-}
-
-export function Themes() {
-  const s = useSettings();
-  const [keep, setKeep] = useState(false);
-  return (
-    <>
-      <Line name="Keep my wallpaper when switching" about="Off means each theme brings its own."><Segmented label="Keep wallpaper" value={keep ? 'on' : 'off'} options={[{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }]} onChange={(v) => setKeep(v === 'on')} /></Line>
-      <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(212px,1fr))] gap-x-4 gap-y-5">
-        {themes.map((t) => <ThemeCard key={t.id} t={t} on={s.theme === t.id} pick={() => applyTheme(t, keep)} />)}
-      </div>
-    </>
-  );
-}
-
-interface Entry {
+export interface Entry {
   id: string;
   title: string;
   tags: string[];
@@ -86,18 +34,12 @@ interface External {
   preview: string | null;
   kind: string;
 }
-export function Wallpapers() {
+/** The wallpaper library, and the one on show. `target` is a display's key, or every display. */
+export function useLibrary(target = 'every') {
   const s = useSettings();
-  const all = monitors.use();
-  const [target, setTarget] = useState('every');
   const [list, setList] = useState<Entry[]>([]);
-  const [q, setQ] = useState('');
-  const [tag, setTag] = useState('all');
-  const [ext, setExt] = useState<External[] | null>(null);
   const load = useCallback(() => void call<Entry[]>('wallpaper_library').then(setList, report), []);
   useEffect(load, [load]);
-  useEffect(() => void call<External[]>('external_list').then(setExt, report), []);
-
   const base = s.wallpaper;
   const cfg = target === 'every' ? base : { ...base, ...s.monitors[target]?.wallpaper };
   const set = (c: Record<string, unknown>) => {
@@ -107,9 +49,7 @@ export function Wallpapers() {
       patch({ wallpaper: { engine: 'aura', ...c }, monitors: clear });
     } else patch({ wallpaper: { engine: 'aura' }, monitors: { [target]: { wallpaper: { ...s.monitors[target]?.wallpaper, ...c } } } });
   };
-  const current = base.engine === 'aura' ? (cfg.id ?? themes.find((t) => t.id === s.theme)?.wallpaper) : null;
-  const tags = ['all', 'favourites', ...new Set(list.flatMap((w) => w.tags))];
-  const seen = list.filter((w) => (tag === 'all' || (tag === 'favourites' ? w.favourite : w.tags.includes(tag))) && `${w.title} ${w.tags.join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const current: string | null | undefined = base.engine === 'aura' ? (cfg.id ?? themes.find((t) => t.id === s.theme)?.wallpaper) : null;
   const add = async () => {
     const sel = await open({ multiple: true, filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp'] }] });
     if (!sel) return;
@@ -117,6 +57,46 @@ export function Wallpapers() {
     load();
     if (ids[0]) set({ id: ids[0] });
   };
+  const remove = (w: Entry) => void call('wallpaper_remove', { id: w.id }).then(() => { if (current === w.id) set({ id: null }); load(); }, report);
+  const like = (w: Entry) => {
+    setList(list.map((x) => (x.id === w.id ? { ...x, favourite: !x.favourite } : x)));
+    run('wallpaper_favourite', { id: w.id, on: !w.favourite });
+  };
+  return { list, cfg, set, current, add, remove, like };
+}
+
+export function WallpaperTile({ w, lib }: { w: Entry; lib: ReturnType<typeof useLibrary> }) {
+  const on = lib.current === w.id;
+  return (
+    <div className="group relative">
+      <button aria-pressed={on} aria-label={w.title} onClick={() => lib.set({ id: w.id })} className={`block aspect-video w-full overflow-hidden rounded-2xl ${on ? 'outline-2 outline-offset-2 outline-white' : ''}`}>
+        <Thumb id={w.id} className="size-full transition-transform duration-700 ease-out group-hover:scale-105" />
+      </button>
+      <div className="mt-1 flex h-7 items-center justify-between pl-1">
+        <span className="truncate">{w.title}</span>
+        <span className="flex">
+          {w.imported && <button className="icon-btn sm opacity-0 group-hover:opacity-100 focus-visible:opacity-100" aria-label={`Remove ${w.title}`} onClick={() => lib.remove(w)}><Trash size={15} /></button>}
+          <button className="icon-btn sm" aria-pressed={w.favourite} aria-label={`Favourite ${w.title}`} onClick={() => lib.like(w)}><Heart size={16} weight={w.favourite ? 'fill' : 'regular'} className={w.favourite ? 'text-accent' : ''} /></button>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function Wallpapers() {
+  const s = useSettings();
+  const all = monitors.use();
+  const [target, setTarget] = useState('every');
+  const lib = useLibrary(target);
+  const { list, cfg, set, current } = lib;
+  const base = s.wallpaper;
+  const [q, setQ] = useState('');
+  const [tag, setTag] = useState('all');
+  const [ext, setExt] = useState<External[] | null>(null);
+  useEffect(() => void call<External[]>('external_list').then(setExt, report), []);
+
+  const tags = ['all', 'favourites', ...new Set(list.flatMap((w) => w.tags))];
+  const seen = list.filter((w) => (tag === 'all' || (tag === 'favourites' ? w.favourite : w.tags.includes(tag))) && `${w.title} ${w.tags.join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <>
       <Group>
@@ -131,25 +111,12 @@ export function Wallpapers() {
       </Group>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <label className="relative w-56"><MagnifyingGlass className="absolute top-2.25 left-2.5 text-dim" /><input className="field !pl-8" aria-label="Search wallpapers" placeholder="Search wallpapers" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        <button className="btn" onClick={() => void add().catch(report)}><DownloadSimple /> Import</button>
+        <button className="btn" onClick={() => void lib.add().catch(report)}><DownloadSimple /> Import</button>
       </div>
-      <div className="mb-4 flex flex-wrap gap-1">{tags.map((t) => <button key={t} aria-pressed={tag === t} onClick={() => setTag(t)} className={`rounded-full px-2.5 py-0.5 text-[0.78rem] capitalize ${tag === t ? 'bg-accent text-(--on-accent)' : 'text-dim hover:bg-fill'}`}>{t}</button>)}</div>
+      <div className="mb-4 flex flex-wrap gap-1">{tags.map((t) => <button key={t} aria-pressed={tag === t} onClick={() => setTag(t)} className={`rounded-full px-2.5 py-0.5 text-[0.78rem] capitalize ${tag === t ? 'bg-ink text-tint' : 'text-dim hover:bg-fill'}`}>{t}</button>)}</div>
       {!seen.length && list.length > 0 && <p className="py-8 text-center text-dim">{tag === 'favourites' ? 'No favourites yet. Use the heart on any wallpaper.' : 'Nothing matches that search.'}</p>}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(212px,1fr))] gap-4">
-        {seen.map((w) => (
-          <div key={w.id} className="group relative">
-            <button aria-pressed={current === w.id} aria-label={w.title} onClick={() => set({ id: w.id })} className={`block aspect-video w-full overflow-hidden rounded-xl transition-shadow ${current === w.id ? 'shadow-[0_0_0_2.5px_rgb(var(--accent))]' : 'hover:shadow-[0_0_0_2px_rgb(var(--text)/.5)]'}`}>
-              <Thumb id={w.id} className="size-full transition-transform duration-700 ease-out group-hover:scale-105" />
-            </button>
-            <div className="mt-1 flex h-7 items-center justify-between">
-              <span className="truncate">{w.title}</span>
-              <span className="flex">
-                {w.imported && <button className="icon-btn sm opacity-0 group-hover:opacity-100 focus-visible:opacity-100" aria-label={`Remove ${w.title}`} onClick={() => void call('wallpaper_remove', { id: w.id }).then(() => { if (current === w.id) set({ id: null }); load(); }, report)}><Trash size={15} /></button>}
-                <button className="icon-btn sm" aria-pressed={w.favourite} aria-label={`Favourite ${w.title}`} onClick={() => { setList(list.map((x) => (x.id === w.id ? { ...x, favourite: !x.favourite } : x))); run('wallpaper_favourite', { id: w.id, on: !w.favourite }); }}><Heart size={16} weight={w.favourite ? 'fill' : 'regular'} className={w.favourite ? 'text-accent' : ''} /></button>
-              </span>
-            </div>
-          </div>
-        ))}
+        {seen.map((w) => <WallpaperTile key={w.id} w={w} lib={lib} />)}
       </div>
       {ext && ext.length > 0 && (
         <Group title="Live wallpapers on this PC" note="From Wallpaper Engine and Lively. They keep drawing the desktop, and AURA's widgets sit on top.">
@@ -212,7 +179,7 @@ export function Materials() {
         {b.slider('blur', 'Blur', 0, 60, 1, px, g.blur)}
         {b.slider('saturation', 'Saturation', 0, 2.5, 0.05, pct, g.saturation)}
         {b.slider('brightness', 'Brightness', 0.3, 1.6, 0.02, pct, g.brightness)}
-        {b.slider('border', 'Border', 0, 1, 0.02, pct, g.border)}
+        {b.slider('border', 'Rim', 0, 1, 0.02, pct, g.border)}
         {b.slider('shadow', 'Shadow', 0, 1, 0.02, pct, g.shadow)}
       </Group>
       <button className="btn" disabled={!changed} onClick={() => patch({ material: { opacity: null, blur: null, saturation: null, brightness: null, border: null, shadow: null } })}>Back to this material's defaults</button>

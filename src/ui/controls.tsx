@@ -17,6 +17,18 @@ export function Slider({ value, min, max, step = 1, onChange, onDone, label }: {
   );
 }
 
+/** A fat slider with its name inside. The name turns dark where the white passes over it. */
+export function Pill({ value, icon, label, name, onChange, dim }: { value: number; icon: ReactNode; label: string; name: string; onChange: (v: number) => void; dim?: boolean }) {
+  const inside = <span className="flex h-full items-center gap-2.5 pr-4 pl-3"><span className="grid w-4.5 flex-none place-items-center">{icon}</span><span className="truncate">{name}</span></span>;
+  return (
+    <div className={`relative h-9 min-w-0 flex-1 overflow-hidden rounded-full bg-fill transition-opacity has-focus-visible:outline-2 has-focus-visible:outline-accent ${dim ? 'opacity-50' : ''}`}>
+      <div className="absolute inset-0">{inside}</div>
+      <div className="absolute inset-0 rounded-full bg-ink font-[420] text-tint" style={{ clipPath: `inset(0 calc(${1 - value / 100} * (100% - 2.25rem)) 0 0 round 999px)` }} aria-hidden>{inside}</div>
+      <input type="range" aria-label={label} min={0} max={100} value={value} onChange={(e) => onChange(Number(e.target.value))} className="absolute inset-0 !h-full opacity-0" />
+    </div>
+  );
+}
+
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button
@@ -24,11 +36,11 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
       aria-checked={on}
       aria-label={label}
       onClick={() => onChange(!on)}
-      className={`relative h-5.5 w-10 flex-none rounded-full transition-colors duration-200 ${on ? 'bg-accent' : 'bg-fill2'}`}
+      className={`relative h-5.5 w-10 flex-none rounded-full transition-colors duration-200 ${on ? 'bg-ink' : 'bg-fill2'}`}
     >
       <span
         className="absolute top-0.75 left-0.75 size-4 rounded-full transition-transform duration-300 ease-spring"
-        style={{ background: on ? 'var(--on-accent)' : 'rgb(var(--text))', transform: on ? 'translateX(18px)' : undefined }}
+        style={{ background: on ? 'rgb(var(--tint))' : 'rgb(var(--text))', transform: on ? 'translateX(18px)' : undefined }}
       />
     </button>
   );
@@ -44,7 +56,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
           aria-checked={value === o.id}
           title={o.hint}
           onClick={() => onChange(o.id)}
-          className={`rounded-[0.6rem] px-3 py-1 transition-colors ${value === o.id ? 'bg-accent text-(--on-accent)' : 'text-dim hover:text-ink'}`}
+          className={`rounded-[0.6rem] px-3 py-1 transition-colors ${value === o.id ? 'bg-ink text-tint' : 'text-dim hover:text-ink'}`}
         >
           {o.name}
         </button>
@@ -133,7 +145,7 @@ export function Equalizer() {
   return (
     // On a layer of its own: repainting the panel behind it five times a second is what costs.
     <span className="flex h-3 w-3.25 flex-none items-end gap-0.5 contain-strict will-change-transform" aria-hidden>
-      {BARS.map((b, k) => <i key={k} className="block h-3 w-0.75 origin-bottom rounded-full bg-accent" style={{ transform: `scaleY(${b[i] / 12})` }} />)}
+      {BARS.map((b, k) => <i key={k} className="block h-3 w-0.75 origin-bottom rounded-full bg-ink" style={{ transform: `scaleY(${b[i] / 12})` }} />)}
     </span>
   );
 }

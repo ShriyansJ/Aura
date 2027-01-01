@@ -4,11 +4,11 @@ import { discordDo, type DiscordView, type Member } from '../lib/store';
 /** Someone in the call. The ring shows they are speaking. */
 export function Face({ m, size }: { m: Member; size: number }) {
   return (
-    <span title={m.name} className="relative flex-none rounded-full transition-shadow duration-150" style={{ width: size, height: size, boxShadow: m.speaking ? '0 0 0 2.5px #43d17c' : 'none' }}>
+    <span title={m.name} className="relative block flex-none rounded-full transition-shadow duration-150" style={{ width: size, height: size, boxShadow: m.speaking ? '0 0 0 2.5px #43d17c' : 'none' }}>
       {m.avatar ? (
         <img src={`https://cdn.discordapp.com/avatars/${m.id}/${m.avatar}.png?size=64`} alt={m.name} draggable={false} className="size-full rounded-full object-cover" />
       ) : (
-        <span className="grid size-full place-items-center rounded-full bg-accent font-[500] text-(--on-accent)" style={{ fontSize: size * 0.44 }}>{[...m.name][0]?.toUpperCase()}</span>
+        <span className="grid size-full place-items-center rounded-full bg-ink font-[500] text-tint" style={{ fontSize: size * 0.44 }}>{[...m.name][0]?.toUpperCase()}</span>
       )}
       {(m.mute || m.deaf) && (
         <span className="absolute -right-0.5 -bottom-0.5 grid place-items-center rounded-full bg-[#d83c3e] text-white" style={{ width: Math.max(11, size * 0.42), height: Math.max(11, size * 0.42) }}>

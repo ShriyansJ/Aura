@@ -55,6 +55,12 @@ pub fn window(app: &AppHandle, label: &str, title: &str, size: (f64, f64), min: 
         .initialization_script(format!("window.__AURA__ = {boot};"))
         .build()
         .map_err(err)?;
+    // The window hooks skip AURA's own process, so its windows say themselves when one may be covering the desktop.
+    w.on_window_event(|e| {
+        if let WindowEvent::Resized(_) | WindowEvent::Moved(_) | WindowEvent::Destroyed = e {
+            shell::rescan();
+        }
+    });
     Ok(Some(w))
 }
 

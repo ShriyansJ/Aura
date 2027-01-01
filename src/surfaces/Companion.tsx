@@ -18,6 +18,9 @@ interface Spot {
 const [CW, CH] = sheet.cell;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
+/** The chosen cat, or the look's own when none is chosen or the choice no longer exists. */
+export const catFor = (chosen: string | null, own: string) => (sheet.characters.some((c) => c.id === chosen) ? chosen! : own);
+
 /** One looping animation from a character's sheet. */
 export function Sprite({ id, anim, scale, flip }: { id: string; anim: Anim; scale: number; flip?: boolean }) {
   const a = sheet.animations[anim];
@@ -39,7 +42,7 @@ export function Sprite({ id, anim, scale, flip }: { id: string; anim: Anim; scal
 
 function Snore() {
   const i = useSteps(7, 2);
-  return <div className="display pointer-events-none absolute text-[0.8rem] text-ink [text-shadow:0_1px_3px_rgb(0_0_0/.6)]" style={{ left: '74%', bottom: '46%', opacity: [0, 0.6, 1, 1, 0.8, 0.4, 0][i], transform: `translate(${i % 2 ? 2 : 0}px, ${-i * 4}px)` }}>z</div>;
+  return <div className="display pointer-events-none absolute text-[0.8rem] text-ink [text-shadow:0_1px_3px_rgb(0_0_0/.6)]" style={{ left: '88%', bottom: '34%', opacity: [0, 0.6, 1, 1, 0.8, 0.4, 0][i], transform: `translate(${i % 2 ? 2 : 0}px, ${-i * 4}px)` }}>z</div>;
 }
 
 export default function Companion() {
@@ -47,7 +50,7 @@ export default function Companion() {
   const s = useSettings();
   const m = useMonitor();
   const cfg = moduleFor(s, 'companion', m.key);
-  const id = cfg.character ?? resolve(s).theme.companion;
+  const id = catFor(cfg.character, resolve(s).theme.companion);
   const scale = cfg.size;
   const sh = shell.use();
   const session = focus.use();
@@ -61,6 +64,7 @@ export default function Companion() {
   const spot = useRef<{ x: number; y: number } | null>(null);
   const layout = useRef(0);
   const walk = useRef(0);
+  const falling = useRef(0);
   const until = useRef(0);
   const held = useRef(false);
   const busy = session?.ends ? (session.mode === 'work' || session.mode === 'custom' ? 'work' : 'sleep') : null;
@@ -77,7 +81,8 @@ export default function Companion() {
   }, []);
   const stop = useCallback(() => {
     clearInterval(walk.current);
-    walk.current = 0;
+    clearInterval(falling.current);
+    walk.current = falling.current = 0;
   }, []);
 
   const where = async () => {
@@ -135,13 +140,40 @@ export default function Companion() {
     return stop;
   }, [m, cfg.pos]);
 
+  // It sits on the dock. When the dock slides away for a maximised program it hops down, and back up afterwards.
+  const dock = moduleFor(s, 'dock', m.key);
+  const perched = !cfg.pos && dock.enabled && !dock.autoHide && dock.edge === 'bottom';
+  const down = perched && dock.hideMaximised && sh.covered.includes(m.id);
+  const wasDown = useRef(false);
+  useEffect(() => {
+    if (hidden || !perched || down === wasDown.current) return;
+    wasDown.current = down;
+    stop();
+    void where().then((p) => {
+      const floor = bounds().y1;
+      const to = down ? floor : floor - (dock.iconSize + dock.padding * 2 + dock.margin - 2) * m.scale;
+      const began = performance.now();
+      setAnim('held');
+      until.current = Infinity;
+      falling.current = window.setInterval(() => {
+        const k = Math.min(1, (performance.now() - began) / 420);
+        // A small hop first, then the landing.
+        void goto(p.x, p.y + (to - p.y) * k * k - Math.sin(k * Math.PI) * 22 * m.scale);
+        if (k < 1) return;
+        clearInterval(falling.current);
+        falling.current = 0;
+        play('idle', 2500);
+      }, 16);
+    }, report);
+  }, [down, perched, hidden, m]);
+
   // Routine: one decision every second at most, and none at all while hidden.
   useEffect(() => {
     if (hidden) return stop();
     let idleFor = 0;
     let beat = 0;
     const think = async () => {
-      if (held.current || walk.current) return;
+      if (held.current || walk.current || falling.current) return;
       if (cfg.followCursor && !busy) {
         const p = await where();
         const cx = p.x + (innerWidth * m.scale) / 2;
@@ -155,18 +187,18 @@ export default function Companion() {
       if (Date.now() < until.current) return;
       if (busy) return setAnim(busy);
       if (beat++ % 15 === 0) idleFor = await call<number>('idle_seconds');
-      if (idleFor > 240) return play('sleep', 20_000);
+      if (idleFor > 240 && cfg.naps) return play('sleep', 20_000);
       const calm = 1 / Math.max(0.1, cfg.frequency);
       const r = Math.random();
       if (r < 0.34) play('idle', rnd(3000, 7000) * calm);
       else if (r < 0.64) play('sit', rnd(5000, 12000) * calm);
-      else if (r < 0.78) play('sleep', rnd(9000, 20000) * calm);
+      else if (r < 0.78 && cfg.naps) play('sleep', rnd(9000, 20000) * calm);
       else if (cfg.wander && spot.current) stroll(spot.current.x + rnd(-320, 320) * m.scale, spot.current.y);
       else play('idle', rnd(3000, 6000));
     };
     const t = setInterval(() => void think().catch(report), cfg.followCursor ? 300 : 1000);
     return () => clearInterval(t);
-  }, [hidden, cfg.followCursor, cfg.wander, cfg.frequency, busy, m, stroll, play, stop]);
+  }, [hidden, cfg.followCursor, cfg.wander, cfg.frequency, cfg.naps, busy, m, stroll, play, stop]);
 
   useEffect(() => {
     if (held.current) return;
@@ -179,10 +211,23 @@ export default function Companion() {
   }, [busy]);
   // Looks up when a message arrives, without reading it out.
   useEvent<Arrival>('notify:new', useCallback((n) => {
-    if (!n.popup || !n.message || held.current || walk.current) return;
+    if (!settings.get().companion.tells || !n.popup || !n.message || held.current || falling.current) return;
+    stop();
     play('pet', 2400);
-    speak(`${n.name}!`, 2600);
-  }, []));
+    speak(n.title ? `${n.title}, on ${n.name}` : `${n.name}!`, 3600);
+  }, [play, speak, stop]));
+  const meal = useRef(0);
+  useEvent('companion:feed', useCallback(() => {
+    if (held.current || falling.current) return;
+    stop();
+    play('eat', 7000);
+    clearTimeout(meal.current);
+    meal.current = window.setTimeout(() => {
+      play('pet', 2600);
+      setHearts((n) => n + 1);
+      speak('Thank you!', 2600);
+    }, 6200);
+  }, [play, speak, stop]));
   useEvent<{ mode: string }>('focus:finished', useCallback((d) => {
     stop();
     play('celebrate', 5200);
@@ -209,7 +254,7 @@ export default function Companion() {
 
   // Dragging and petting.
   const grab = useRef<{ sx: number; sy: number; x: number; y: number; moved: boolean } | null>(null);
-  const down = (e: React.PointerEvent) => {
+  const press = (e: React.PointerEvent) => {
     if (e.button || !spot.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     stop();
@@ -257,10 +302,10 @@ export default function Companion() {
       {hearts > 0 && <div key={hearts} className="pointer-events-none absolute left-1/2 text-2xl text-accent opacity-0 [animation:float-up_1.4s_ease-out]" style={{ bottom: h * 0.92, marginLeft: w * 0.12 }}>♥</div>}
       <div
         role="button"
-        aria-label={cfg.name || sheet.characters.find((c) => c.id === id)?.name}
+        aria-label={cfg.name || sheet.characters.find((c) => c.id === id)!.name}
         className="absolute left-1/2 touch-none"
         style={{ bottom: -(CH - sheet.floor) * scale, marginLeft: -w / 2 }}
-        onPointerDown={down}
+        onPointerDown={press}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}

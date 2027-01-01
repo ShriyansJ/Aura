@@ -180,7 +180,13 @@ pub fn seed(store: &Store) -> Res<()> {
     if store.get("/dock/items").is_array() {
         return Ok(());
     }
-    let mut items = vec![];
+    // AURA's own on the left, then the user's programs, then the Recycle Bin.
+    let mut items = vec![item("aura", "AURA", "settings")];
+    for id in ["search", "boards", "canvas"] {
+        items.extend(tool(id));
+    }
+    items.push(json!({"id": "sep", "kind": "separator", "title": "", "target": ""}));
+    let first = items.len();
     if let Ok(a) = std::env::var("APPDATA") {
         let dir = Path::new(&a).join(r"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
         let mut links: Vec<_> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).collect();
@@ -190,14 +196,9 @@ pub fn seed(store: &Store) -> Res<()> {
         }
     }
     if !items.iter().any(|i| i["title"] == "File Explorer") {
-        items.insert(0, item("app", "File Explorer", r"shell:AppsFolder\Microsoft.Windows.Explorer"));
+        items.insert(first, item("app", "File Explorer", r"shell:AppsFolder\Microsoft.Windows.Explorer"));
     }
-    items.push(json!({"id": "sep", "kind": "separator", "title": "", "target": ""}));
-    items.push(item("shell", "Windows Settings", "ms-settings:"));
-    for id in ["search", "boards", "canvas"] {
-        items.extend(tool(id));
-    }
-    items.push(item("aura", "AURA Settings", "settings"));
+    items.push(json!({"id": "sep2", "kind": "separator", "title": "", "target": ""}));
     items.push(item("shell", "Recycle Bin", "shell:RecycleBinFolder"));
     store.patch(&json!({"dock": {"items": items}})).map(|_| ())
 }
@@ -233,6 +234,9 @@ pub fn dock_launch(app: AppHandle, store: State<Store>, id: String) -> Res<()> {
     let target = it["target"].as_str().ok_or("no target")?;
     if it["kind"] == "aura" {
         return if target == "settings" { crate::open_settings(&app, None) } else { crate::tools::open(&app, target, None) };
+    }
+    if !target.to_lowercase().ends_with(".exe") && crate::system::hands_off(&format!("launch {}", it["kind"].as_str().unwrap_or_default())) {
+        return Ok(());
     }
     let _com = Com::new();
     open(target)
@@ -356,10 +360,23 @@ pub fn icon_for(app: AppHandle, target: String) -> Res<String> {
     Ok(out.to_string_lossy().into())
 }
 
+/// E_PENDING, which the bindings leave out.
+const PENDING: windows::core::HRESULT = windows::core::HRESULT(0x8000000Au32 as i32);
+
 pub unsafe fn extract_icon(target: &str, size: i32, how: SIIGBF) -> Res<image::RgbaImage> {
     let t = wide(target);
     let f: IShellItemImageFactory = SHCreateItemFromParsingName(PCWSTR(t.as_ptr()), None).map_err(err)?;
-    let bmp = f.GetImage(SIZE { cx: size, cy: size }, how).map_err(err)?;
+    // Windows prepares icons in the background and says "pending" until one is ready, mostly just after starting.
+    let mut tries = 0;
+    let bmp = loop {
+        match f.GetImage(SIZE { cx: size, cy: size }, how) {
+            Err(e) if e.code() == PENDING && tries < 50 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(40));
+            }
+            r => break r.map_err(err)?,
+        }
+    };
     let mut info = BITMAP::default();
     GetObjectW(bmp.into(), size_of::<BITMAP>() as i32, Some(&mut info as *mut _ as *mut _));
     let (w, h) = (info.bmWidth, info.bmHeight.abs());

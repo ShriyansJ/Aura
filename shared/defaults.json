@@ -3,6 +3,7 @@
     "onboarded": false,
     "launchAtStartup": false,
     "autoHideTaskbar": false,
+    "hideTaskbar": false,
     "hour24": true,
     "reducedMotion": false
   },
@@ -37,7 +38,13 @@
     "snap": 8,
     "allowOverlap": false,
     "effects": true,
+    "effect": null,
     "effectsDensity": 0.5
+  },
+  "cursor": {
+    "style": null,
+    "a": "#9d7bff",
+    "b": "#57d36a"
   },
   "weather": {
     "place": null,
@@ -50,8 +57,7 @@
     "monitor": "primary",
     "position": 0.5,
     "width": 460,
-    "height": 66,
-    "idle": "line",
+    "idle": "capsule",
     "trigger": 6,
     "collapseDelay": 450,
     "animation": "spring",
@@ -68,17 +74,22 @@
     "monitor": "primary",
     "edge": "bottom",
     "layer": "top",
-    "iconSize": 46,
+    "iconSize": 38,
     "gap": 8,
-    "padding": 9,
+    "padding": 8,
     "margin": 10,
-    "magnify": 1.4,
+    "magnify": 1.3,
     "opacity": null,
     "blur": null,
     "autoHide": false,
+    "hideMaximised": true,
     "speed": 1,
     "showRunning": true,
-    "showClock": false,
+    "showClock": true,
+    "panel": true,
+    "badges": true,
+    "stacks": true,
+    "stackSort": "new",
     "items": null
   },
   "companion": {
@@ -91,6 +102,8 @@
     "followCursor": false,
     "frequency": 0.5,
     "speech": true,
+    "naps": true,
+    "tells": true,
     "name": "",
     "pos": null
   },

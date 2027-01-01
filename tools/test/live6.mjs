@@ -136,6 +136,17 @@ await sect('apps', async () => {
     await p.press(button('Cancel'));
     ok('cancel does nothing', !(await held()).length);
   } else console.log(`   ${name} cannot be removed`);
+  // What an uninstalled program left. The folder is made up, and so is the program.
+  const left = out_('left/Zephyr Notes'); mkdirSync(left, { recursive: true }); writeFileSync(`${left}/data.bin`, Buffer.alloc(5000)); mkdirSync(out_('left/Zephyr Other'), { recursive: true });
+  await clean('removed'); await invoke('record_put', { kind: 'removed', id: 'removed-z', data: { name: 'Zephyr Notes 2.1', publisher: 'Nobody Inc', folder: null } });
+  await p.press(button('Leftovers'));
+  ok('leftovers are found by exact name', await until(async () => /Zephyr Notes 2\.1/.test(await text(p)) && /left.Zephyr Notes\n/.test(await text(p))) && !/Zephyr Other/.test(await text(p)), await text(p));
+  await p.shot(`${out}/leftovers.png`); await held();
+  await p.press(button('Move to Recycle Bin')); ok('asks before moving one', await until(() => p.js(`!!${button('Yes, move it')}`)) && !(await held()).length);
+  await p.press(button('Yes, move it')); ok('then moves it to the Recycle Bin', await asked(/^recycle leftover$/));
+  ok('only what was found can be moved', await invoke('leftovers_bin', { path: win(out_('left/Zephyr Other')) }).then(() => false, () => true));
+  await until(() => p.js(`!${button('Moving')}`)); await p.press(button('Keep these')); ok('keeping them clears the entry', await until(async () => !(await invoke('records_list', { kind: 'removed' })).length));
+  await p.press(button('Apps')); await until(() => p.js(`document.querySelectorAll('[role=option]').length > 20`), 9000); rmSync(out_('left'), { recursive: true });
   ok('an unknown app is refused', await invoke('program_uninstall', { id: 'user:nope' }).then(() => false, () => true));
   await close(p, 'apps');
 });

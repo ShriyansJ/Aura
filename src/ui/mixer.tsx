@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CaretDown, Check, Microphone, MicrophoneSlash, SpeakerHigh, SpeakerLow, SpeakerSlash, Waveform, type Icon } from '@phosphor-icons/react';
 import { call, fileUrl, report, run } from '../lib/bridge';
-import { Slider } from './controls';
+import { Pill, Slider } from './controls';
 
 export interface Level {
   volume: number;
@@ -86,6 +86,36 @@ export function Volume({ label, level, set, icon }: { label: string; level: Leve
   );
 }
 
+/** "Headphones (High Definition Audio Device)" to "Headphones". */
+export const brief = (device: string) => device.replace(/\s*\(.*\)\s*$/, '') || device;
+
+/** The speakers or the microphone as one wide slider named after the device, opening into the other devices. */
+export function Fader({ what, label, level, set, icon, list, pick }: { what: string; label: string; level: Level; set: (what: string, p: Partial<Level>) => void; icon: ReactNode; list: Device[]; pick: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const now = list.find((d) => d.current)?.name ?? label;
+  return (
+    <div title={now}>
+      <div className="flex items-center gap-1.5">
+        <Pill label={`${label} volume`} name={brief(now)} icon={icon} dim={level.muted} value={Math.round(level.volume * 100)} onChange={(v) => set(what, { volume: v / 100, ...(level.muted && v > 0 ? { muted: false } : {}) })} />
+        <button className={`icon-btn ${level.muted ? '!text-[#ff7b7d]' : ''}`} aria-label={level.muted ? `Unmute ${label}` : `Mute ${label}`} aria-pressed={level.muted} onClick={() => set(what, { muted: !level.muted })}>{level.muted ? <SpeakerSlash size={17} /> : <SpeakerHigh size={17} />}</button>
+        {list.length > 1 && <button className="icon-btn -ml-1.5" aria-expanded={open} aria-label={`${label}: ${now}`} title="Choose another device" onClick={() => setOpen(!open)}><CaretDown size={13} className={`transition-transform ${open ? 'rotate-180' : ''}`} /></button>}
+      </div>
+      {open && (
+        <ul className="rise panel mt-1.5 p-1" role="radiogroup" aria-label={label}>
+          {list.map((d) => (
+            <li key={d.id}>
+              <button role="radio" aria-checked={d.current} className="flex w-full items-center gap-2 rounded-2xl px-3 py-1.5 text-left hover:bg-fill2" onClick={() => { pick(d.id); setOpen(false); }}>
+                <span className="min-w-0 flex-1 truncate">{d.name}</span>
+                {d.current && <Check size={14} weight="bold" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 const icons = new Map<string, Promise<string>>();
 export function ProgramIcon({ path, size = 20, none: None = Waveform }: { path: string | null; size?: number; none?: Icon }) {
   const [src, set] = useState<string>();
@@ -100,33 +130,6 @@ export function ProgramIcon({ path, size = 20, none: None = Waveform }: { path: 
 }
 
 export const speakerIcon = (l: Level) => (l.muted || l.volume === 0 ? <SpeakerSlash size={17} /> : l.volume < 0.4 ? <SpeakerLow size={17} /> : <SpeakerHigh size={17} />);
-
-/** The device in use, opening into the others. */
-export function DevicePick({ label, list, pick }: { label: string; list: Device[]; pick: (id: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const now = list.find((d) => d.current);
-  if (!list.length) return <p className="text-dim">No {label.toLowerCase()} connected.</p>;
-  return (
-    <div>
-      <button className="flex w-full items-center gap-1.5 text-left text-dim hover:text-ink" aria-expanded={open} aria-label={`${label}: ${now?.name ?? 'none'}`} disabled={list.length < 2} onClick={() => setOpen(!open)}>
-        <span className="truncate">{now?.name ?? `Choose ${label.toLowerCase()}`}</span>
-        {list.length > 1 && <CaretDown size={12} className={`flex-none transition-transform ${open ? 'rotate-180' : ''}`} />}
-      </button>
-      {open && (
-        <ul className="rise mt-1.5 rounded-xl bg-fill p-1" role="radiogroup" aria-label={label}>
-          {list.map((d) => (
-            <li key={d.id}>
-              <button role="radio" aria-checked={d.current} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-fill2" onClick={() => { pick(d.id); setOpen(false); }}>
-                <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                {d.current && <Check size={14} weight="bold" className="text-accent" />}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 export function Programs({ m, set }: { m: Mixer; set: (what: string, p: Partial<Level>) => void }) {
   return (

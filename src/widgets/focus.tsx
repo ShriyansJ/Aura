@@ -41,7 +41,7 @@ export function Focus({ w, h, visible }: WidgetProps) {
       <div className="w-full"><Head icon={Timer} title="Focus timer">{minutes > 0 && `${minutes} min today`}</Head></div>
       <div className="flex gap-0.5 text-[0.74rem]" role="radiogroup" aria-label="Session type">
         {modes.map((m) => (
-          <button key={m.id} role="radio" aria-checked={active === m.id} disabled={!!s} onClick={() => setMode(m.id)} className={`rounded-full px-2 py-0.5 transition-colors ${active === m.id ? 'bg-accent text-(--on-accent)' : s ? 'text-faint' : 'text-dim hover:bg-fill'}`}>
+          <button key={m.id} role="radio" aria-checked={active === m.id} disabled={!!s} onClick={() => setMode(m.id)} className={`rounded-full px-2 py-0.5 transition-colors ${active === m.id ? 'bg-ink text-tint' : s ? 'text-faint' : 'text-dim hover:bg-fill'}`}>
             {m.name}
           </button>
         ))}

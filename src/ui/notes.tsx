@@ -5,7 +5,7 @@ import { fileUrl } from '../lib/bridge';
 export function AppIcon({ icon, name, size }: { icon: string | null; name: string; size: number }) {
   const [broken, setBroken] = useState(false);
   if (icon && !broken) return <img src={fileUrl(icon)} alt={name} title={name} draggable={false} onError={() => setBroken(true)} className="flex-none" style={{ width: size, height: size }} />;
-  return <span title={name} className="grid flex-none place-items-center rounded-[28%] bg-accent font-[500] text-(--on-accent)" style={{ width: size, height: size, fontSize: size * 0.48 }}>{[...name][0]?.toUpperCase() ?? '?'}</span>;
+  return <span title={name} className="grid flex-none place-items-center rounded-[28%] bg-ink font-[500] text-tint" style={{ width: size, height: size, fontSize: size * 0.48 }}>{[...name][0]?.toUpperCase() ?? '?'}</span>;
 }
 
 /** "now", "4m", "2h", then the weekday. */

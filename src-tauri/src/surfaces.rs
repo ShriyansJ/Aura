@@ -110,13 +110,14 @@ pub fn geometry(kind: Kind, m: &Monitor, cfg: &Value) -> Rect {
         Kind::Desktop | Kind::Fx => Rect { x: m.x, y: m.y, w: m.w, h: m.h },
         Kind::Notch => {
             let w = px(960.0, s).min(m.w);
-            let h = px(num("height", 66.0) + 150.0, s).min(m.h);
+            // As tall as its tallest tab with a line of lyrics, and its shadow.
+            let h = px(280.0, s).min(m.h);
             let centre = m.x + (m.w as f64 * num("position", 0.5).clamp(0.0, 1.0)) as i32;
             Rect { x: (centre - w / 2).clamp(m.x, m.x + m.w - w), y: m.y, w, h }
         }
         Kind::Dock => {
-            // Room for magnified icons, tooltips and the context menu.
-            let depth = px(num("iconSize", 46.0) * num("magnify", 1.4) + 300.0, s);
+            // Room for magnified icons, tooltips, the context menu and an open folder.
+            let depth = px(num("iconSize", 38.0) * num("magnify", 1.3) + 400.0, s);
             match cfg["edge"].as_str().unwrap_or("bottom") {
                 "left" => Rect { x: wx, y: wy, w: depth.min(ww), h: wh },
                 "right" => Rect { x: wx + ww - depth.min(ww), y: wy, w: depth.min(ww), h: wh },
@@ -140,7 +141,7 @@ pub fn geometry(kind: Kind, m: &Monitor, cfg: &Value) -> Rect {
             // Saved as a fraction of the free space, so it holds on any resolution.
             let at = |k: &str, d: f64| cfg["pos"][k].as_f64().unwrap_or(d).clamp(0.0, 1.0);
             Rect {
-                x: wx + ((ww - w) as f64 * at("x", 0.42)) as i32,
+                x: wx + ((ww - w) as f64 * at("x", 0.6)) as i32,
                 // Until it has been moved it sits on top of the dock.
                 y: wy + ((wh - h) as f64 * at("y", 1.0)) as i32 - if cfg["pos"].is_null() { px(num("perch", 0.0), s) } else { 0 },
                 w,

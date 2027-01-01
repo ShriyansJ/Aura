@@ -8,10 +8,10 @@ What the four references share, and the rule taken from each:
 
 | Observation | Rule |
 |---|---|
-| The wallpaper is the hero. Panels are tinted from it, never neutral grey. | Each theme defines its glass tint from its wallpaper's shadow colour. |
+| The wallpaper is the hero. Panels are tinted from it, never neutral grey. | Each theme defines its glass tint from its wallpaper's shadow colour. Some materials pull that toward a colour of their own (`hue` in `theme.ts`). AURA's windows stay dark whatever the material. |
 | Panels hug the left and right edges and leave the middle open. | Default layouts use two edge columns. The centre belongs to the scene, companion and dock. |
 | One accent per scene, used only for state (progress, active, filled). | Each theme has `accent` plus a quieter `accent2`. Nothing else is saturated. |
-| Type is geometric, light at large sizes and regular at small ones. | Lexend for UI, with display faces per theme (Lexend thin, dot matrix, pixel, wide, Fraunces). |
+| Type is geometric, light at large sizes and regular at small ones. | Lexend for UI and a dot-matrix clock in every look. Other faces can be chosen. |
 | Hairline borders brighter at the top, with soft shadows. | The border is a 1px gradient, strength set by the material. |
 | Small pixel companion sitting *in* the scene. | Sprites are nearest-neighbour scaled and rest on the dock or screen floor. |
 
@@ -19,6 +19,9 @@ Spacing is a 4px scale. Radius is a theme token. Motion is 180ms for state chang
 shape changes. `prefers-reduced-motion` and the in-app switch both turn off travel and keep opacity.
 
 ## 2. Process and window model
+
+Changes that must not outlive AURA (the hidden taskbar, the coloured pointer) each have a second small process that waits for
+AURA to end and undoes them if it did not. The pointer is only set for the Windows session, so nothing saved is changed.
 
 One Rust process owns all state. Each desktop element is a **surface**: its own borderless transparent WebView2 window.
 
@@ -66,14 +69,14 @@ what differs from the defaults, so new settings appear without migrations.
 | 3 | Wallpaper manager | `wallpaper.rs` | `settings/gallery.tsx` | 1 |
 | 4 | Widget manager | `store.rs` | `widgets/` | 2 |
 | 5 | Notch engine | `surfaces.rs` | `surfaces/Notch` | 2 |
-| 6 | Dock engine | `dock.rs` | `surfaces/Dock` | 2 |
+| 6 | Dock engine | `dock.rs`, `stack.rs` | `surfaces/Dock`, `surfaces/Stack` | 2 |
 | 7 | Companion engine | `companion.rs` | `surfaces/Companion` | 2 |
 | 8 | Music | `media.rs`, `audio.rs`, `lyrics.rs` | widgets and notch | 2 (Windows media), 3 (volume, lyrics) |
 | 9 | Discord | `discord.rs` | widget and notch | 3 |
 | 10 | Messaging | via 11 | widget, toast surface, notch | 3 |
 | 11 | Notifications | `notifications.rs` | `surfaces/Toasts`, widget, notch | 3 |
 | 12 | Productivity | `focus.rs`, `files.rs`, `clipboard.rs`, `pictures.rs`, `vision.rs`, `reminders.rs`, `tools.rs` | `apps/` | 2 (focus), 4 |
-| 13 | Windows utilities | `system.rs`, `mixer.rs`, `quick.rs`, `power.rs`, `storage.rs`, `programs.rs`, `record.rs`, `blocker.rs`, `shelf.rs` | `apps/` | 5 |
+| 13 | Windows utilities | `system.rs`, `mixer.rs`, `quick.rs`, `power.rs`, `storage.rs`, `programs.rs`, `leftovers.rs`, `record.rs`, `blocker.rs`, `shelf.rs` | `apps/` | 5 |
 | 14 | Settings manager | `store.rs` | `settings/` | 1 |
 
 ## 4. Windows APIs
@@ -90,6 +93,7 @@ what differs from the defaults, so new settings appear without migrations.
 | App icons, app list | `IShellItemImageFactory`, `shell:AppsFolder` |
 | Media | `GlobalSystemMediaTransportControlsSessionManager` |
 | Taskbar auto-hide | `SHAppBarMessage(ABM_SETSTATE)` |
+| Taskbar hidden | Auto-hide, so its strip is given back, and `ShowWindow` on `Shell_TrayWnd`. `aura.exe --taskbar-guard` waits for the main process to end and undoes both |
 | Start with Windows | `HKCU\...\Run` |
 | Notifications | `UserNotificationListener`. Its change event needs a packaged app, so the write time of Windows' notification file is checked every 0.6 s and the listener is asked only when that moves |
 | Player volume | `IAudioSessionManager2`, matched to the media session by app id or file name |

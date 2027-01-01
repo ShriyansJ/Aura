@@ -47,7 +47,7 @@ export default function Recorder() {
     <Frame title="Screen recorder">
       <div className="h-full overflow-auto px-6 pt-1 pb-6">
         <section className="mb-6 flex items-center gap-5 rounded-2xl bg-fill px-5 py-4">
-          <button className={`grid size-16 flex-none place-items-center rounded-full transition-transform active:scale-95 disabled:opacity-50 ${r.state === 'recording' ? 'bg-[#e5484d] text-white' : 'bg-accent text-(--on-accent)'}`} aria-label={busy ? 'Stop recording' : 'Start recording'} disabled={r.state === 'starting' || r.state === 'saving'} onClick={() => (busy ? run('record_stop') : startRecording(display))}>
+          <button className={`grid size-16 flex-none place-items-center rounded-full transition-transform active:scale-95 disabled:opacity-50 ${r.state === 'recording' ? 'bg-[#e5484d] text-white' : 'bg-ink text-tint'}`} aria-label={busy ? 'Stop recording' : 'Start recording'} disabled={r.state === 'starting' || r.state === 'saving'} onClick={() => (busy ? run('record_stop') : startRecording(display))}>
             {busy ? <Stop size={26} weight="fill" /> : <Dot size={34} weight="fill" />}
           </button>
           <div className="min-w-0 flex-1" role="status">

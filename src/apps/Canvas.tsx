@@ -524,7 +524,7 @@ function Surface({ doc, change, flush }: { doc: Doc; change: (d: Doc) => void; f
         {tools.map((t, i) => {
           if (!t) return <i key={i} className="mx-1.5 my-0.5 h-px bg-line" />;
           const [id, name, I, k] = t;
-          return <button key={id} aria-label={name} title={`${name} (${k})`} aria-pressed={tool === id} onClick={() => { setTool(id); if (id !== 'select') setPicked([]); }} className={`grid size-9 place-items-center rounded-xl transition-colors ${tool === id ? 'bg-accent text-(--on-accent)' : 'hover:bg-fill2'}`}><I size={18} weight={tool === id ? 'fill' : 'regular'} /></button>;
+          return <button key={id} aria-label={name} title={`${name} (${k})`} aria-pressed={tool === id} onClick={() => { setTool(id); if (id !== 'select') setPicked([]); }} className={`grid size-9 place-items-center rounded-xl transition-colors ${tool === id ? 'bg-ink text-tint' : 'hover:bg-fill2'}`}><I size={18} weight={tool === id ? 'fill' : 'regular'} /></button>;
         })}
         <button aria-label="Add a picture" title="Add a picture" className="grid size-9 place-items-center rounded-xl hover:bg-fill2" onClick={() => void open({ multiple: true, filters: [{ name: 'Pictures', extensions: IMAGE_TYPES }] }).then((p) => { if (p) void importPaths(p).then((l) => addPics(l)); }).catch(report)}><ImageSquare size={18} /></button>
       </div>

@@ -32,10 +32,10 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 | Move, add, remove with undo, no accidental overlap | Done | |
 | Resize, hide, arrow-key moves | Done | |
 | Positions kept after restart | Done | |
-| Clock in seven styles, moon, tasks, habits, focus, weather, music | Done | Exercised live |
+| Clock in eight styles, moon, tasks, habits, focus, weather, music | Done | Exercised live |
 | Week planner, water, countdown, calendar, notes, system | Done | |
 | Battery | Untested | This PC has none. The widget says so |
-| Photos | Done | Prints or slideshow |
+| Photos | Done | Prints, a board of three, or a slideshow |
 | Lyrics, messages, notifications and Discord call widgets | Done | See the connections section for what each was tested against |
 | Reminders, clipboard, volume, storage, reading list | Done | |
 | File shelf | Partial | Dropping, opening and missing files are tested with a made-up drop. Dragging a real file in or out with the mouse was not tried |
@@ -44,27 +44,36 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 
 | Feature | State | Note |
 |---|---|---|
-| 18 themes, each with its own scene, colours, type, dock, notch and companion | Done | All 18 inspected |
+| 18 looks, each with its own scene, colours, glass, movement and cat | Done | The type, dock and notch are now shared by all of them |
+| Looks page: looks, dock size, material, what is on the desktop, pointer, movement, wallpapers | Done | Every control pressed by a test |
 | 26 bundled wallpapers | Done | Rendered in Blender for this project |
 | Search, favourites, import, fill, fit, crop | Done | Crop position was not checked by eye |
-| Nine materials with six sliders | Done | |
+| Fourteen materials with six sliders | Done | Nine on the Looks page, the other five under Fine-tune the glass |
+| Coloured mouse pointer | Partial | The arrow and the hand. Lasts while AURA runs, and the Windows pointers are never changed. Drawing them is tested; handing them to Windows was not, because that would change the pointer of whoever is using the PC |
+| Movement over any wallpaper: calm, rain, snow, fog, fireflies, petals | Done | Drawn over the picture. The picture itself stays still |
 | Glass over other apps | Partial | Shows frosted wallpaper, as Windows 11 Mica does, not the app behind |
 | Wallpaper Engine and Lively | Untested | No Wallpaper Engine items are installed here, and Lively is not installed |
-| Video wallpapers drawn by AURA | Not built | |
+| Video wallpapers drawn by AURA | Not built | It has to sit behind the desktop icons, which can only be checked on the real desktop |
 
 ## Notch, dock, companion
 
 | Feature | State | Note |
 |---|---|---|
-| Notch: line or capsule, hover, music, focus, controls, sizes | Done | |
+| Notch: eight tabs for call, music, sound, timer, tasks, clipboard, files and more | Done | The call tab only during a call |
+| Notch: thins to a line over a maximised program | Done | Not during a call or a recording |
 | Notch: live lyrics | Done | |
 | Notch: notifications with sender, preview and dismiss | Done | Chosen under Notifications, Show in |
 | Notch: Discord call, who is speaking, mute, deafen, leave | Partial | Works against a stand-in for Discord, not yet a real call |
 | Dock: pins, running apps, menus, reorder, magnify, four edges, auto-hide | Done | |
+| Dock: hides while a program is maximised, returns when the pointer reaches the edge | Done | Tested with AURA's own window and with another program's |
 | Dock: starting a pinned app, switching to an open one | Done | |
-| Dock: drop a file to pin it | Untested | |
-| Dock: folders that open as stacks, badges | Not built | Folders can be pinned and open in File Explorer |
-| 15 companions: walk, sit, sleep, work, celebrate, drag, pet, follow | Done | |
+| Dock: drop a file to pin it | Done | Tested with a made-up drop |
+| Dock: folders that open above it | Done | The first 60 files, newest first or by name. Dragging a file out with the real mouse was not tried |
+| Dock: how many notifications are waiting | Done | Counts what Windows passes on, which can differ from the number inside the app. Needs notifications turned on |
+| Dock: icons only, without the bar behind them | Done | Settings, Dock |
+| Windows taskbar hidden while AURA runs | Done | Comes back when AURA closes, and a second small process brings it back if AURA crashes. The tray goes with it |
+| 15 cats: walk, sit, nap, work, celebrate, drag, pet, feed, follow | Done | |
+| The cat says who messaged | Done | Needs notifications. Windows does not pass on the sender's photo, so initials are shown |
 
 ## Music, Discord, messages, notifications
 
@@ -72,7 +81,7 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 |---|---|---|
 | Now playing and controls, from any Windows player | Done | No sign-in |
 | Seek, pause, track card on change | Done | |
-| Shuffle, repeat | Untested | |
+| Shuffle, repeat | Done | Tested with a silent test player |
 | Volume of the player | Done | The same volume the Windows mixer shows |
 | Synced lyrics in a widget and the notch | Done | From LRCLIB. Off until you turn it on. Choosing a line jumps there. Songs it does not know say so |
 | Spotify sign-in: playlists, queue | Not built | Spotify requires Premium and your own developer app. Nothing above needs it |
@@ -96,7 +105,7 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 | Mood boards: many boards, drag in, rearrange, notes, tags, search, delete with undo, export | Done | |
 | Mood boards: save from websites | Done | By link, by picking from a page, or by dragging from a browser. Pages that only load pictures for signed-in visitors need dragging |
 | Image tools: background removal, 2x and 4x enlarging, before and after, save, copy | Done | Runs on this PC's graphics card, or slower without one. The save dialog itself was not clicked |
-| Image tools: optional detailed cut-out model (170 MB) | Untested | Its result was checked by hand. Downloading it from inside the app was not |
+| Image tools: optional detailed cut-out model (170 MB) | Done | Downloaded, stopped, checked and used from inside the app |
 | Infinite canvas: pen, pencil, eraser, shapes, text, pictures, undo, zoom, six papers, autosave | Done | Pen pressure needs a tablet, so it is untested |
 | File search: seven categories, details, preview, open, show in folder | Done | Off until you turn it on. Names only, never contents. First list of 870,000 names took 93 s at low priority, later starts 14 s |
 | Clipboard history: 24 items, pictures, pins, search, clear | Partial | Off until you turn it on. Each part is tested, but never against your real clipboard |
@@ -119,7 +128,7 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 | Storage: clean-up of old temporary files and crash reports | Done | Only files untouched for a week. Tested in a made-up folder, never run on your real one. The Recycle Bin is only opened, not emptied |
 | Apps: list, details, open | Done | |
 | Apps: uninstall | Untested | Starts the program's own uninstaller after asking. Nothing was uninstalled |
-| Application clean-up | Partial | Sort apps by size or date and uninstall, and a link to the Windows startup list. Leftovers of removed apps are not searched for |
+| Application clean-up | Partial | Sort apps by size or date and uninstall, and a link to the Windows startup list. Leftovers are found only for programs uninstalled from AURA, only in folders with exactly their name, and go to the Recycle Bin. The registry is not searched. Moving a folder to the Recycle Bin and back was tested with a scratch folder |
 | Screen recorder: any display, 30 or 60 fps, sound, microphone, pointer, folder | Partial | Encoding, sound timing and capture of the real screen were each tested. A full recording of your real screen was not made, for your privacy |
 | Website blocking: now, by schedule, in focus sessions | Partial | Rules tested in a real browser. The switch to your real proxy setting was only tested by writing back its own value. Does not apply to browsers or VPNs with their own proxy |
 | Gaming mode: notifications held back, priority only, or shown | Partial | The rules are tested. No notification was sent during a real game |

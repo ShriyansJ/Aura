@@ -46,7 +46,7 @@ export function StorageWidget({ visible }: WidgetProps) {
   );
 }
 
-interface Item {
+export interface ShelfItem {
   id: string;
   name: string;
   folder: string;
@@ -54,7 +54,7 @@ interface Item {
   size: number;
   missing: boolean;
 }
-function Cover({ it }: { it: Item }) {
+export function Cover({ it }: { it: ShelfItem }) {
   const [src, set] = useState<string>();
   useEffect(() => {
     if (it.missing) return;
@@ -68,7 +68,7 @@ function Cover({ it }: { it: Item }) {
 /** Files kept at hand: drop them here, drag them out again. Only their places are remembered. */
 export function Shelf({ visible }: WidgetProps) {
   const { rows, remove } = useRecords<{ path: string }>('shelf');
-  const [list, setList] = useState<Item[] | null>(null);
+  const [list, setList] = useState<ShelfItem[] | null>(null);
   const [over, setOver] = useState(false);
   const box = useCallback((e: HTMLDivElement | null) => {
     if (!e) return;
@@ -87,7 +87,7 @@ export function Shelf({ visible }: WidgetProps) {
   }, []);
   // Files can vanish on their own, so look again when the desktop comes back into view.
   useEffect(() => {
-    if (visible) void call<Item[]>('shelf_list').then(setList, report);
+    if (visible) void call<ShelfItem[]>('shelf_list').then(setList, report);
   }, [rows, visible]);
   const add = () => void open({ multiple: true }).then((p) => p && run('shelf_add', { paths: p })).catch(report);
   return (

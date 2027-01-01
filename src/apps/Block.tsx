@@ -49,7 +49,7 @@ export default function Block() {
   return (
     <Frame title="Website blocking">
       <div className="h-full overflow-auto px-6 pt-1 pb-6">
-        <section className={`mb-6 flex items-center gap-4 rounded-2xl px-5 py-4 transition-colors ${state.active ? 'bg-accent text-(--on-accent)' : 'bg-fill'}`}>
+        <section className={`mb-6 flex items-center gap-4 rounded-2xl px-5 py-4 transition-colors ${state.active ? 'bg-ink text-tint' : 'bg-fill'}`}>
           <Prohibit size={30} weight={state.active ? 'fill' : 'regular'} className="flex-none" />
           <div className="min-w-0 flex-1" role="status"><div className="text-[1.02rem] font-[450]">{blockText(state)}</div><div className={state.active ? 'opacity-80' : 'text-dim'}>{state.problem ?? (c.sites.length ? `${c.sites.length} ${c.sites.length === 1 ? 'site' : 'sites'} listed. Pages already open may need a reload.` : 'Add a site below first.')}</div></div>
           {(c.now || !state.active) && <button className={`btn ${state.active ? '!bg-black/15' : 'primary'}`} disabled={!c.sites.length} onClick={() => set({ now: !c.now })}>{c.now ? 'Stop blocking' : 'Block now'}</button>}
@@ -77,7 +77,7 @@ export default function Block() {
                 <div className="flex gap-1" role="group" aria-label="Days">
                   {DAYS.map((d) => {
                     const on = t.days.includes(d);
-                    return <button key={d} aria-pressed={on} aria-label={dayName(d, 'long')} className={`size-7.5 rounded-full text-[0.78rem] transition-colors ${on ? 'bg-accent text-(--on-accent)' : 'bg-fill text-dim hover:bg-fill2'}`} onClick={() => change({ days: on ? t.days.filter((x) => x !== d) : [...t.days, d] })}>{dayName(d, 'narrow')}</button>;
+                    return <button key={d} aria-pressed={on} aria-label={dayName(d, 'long')} className={`size-7.5 rounded-full text-[0.78rem] transition-colors ${on ? 'bg-ink text-tint' : 'bg-fill text-dim hover:bg-fill2'}`} onClick={() => change({ days: on ? t.days.filter((x) => x !== d) : [...t.days, d] })}>{dayName(d, 'narrow')}</button>;
                   })}
                 </div>
                 <div className="num flex items-center gap-2"><input type="time" className="field !w-28" aria-label="From" value={t.from} onChange={(e) => e.target.value && change({ from: e.target.value })} />to<input type="time" className="field !w-28" aria-label="To" value={t.to} onChange={(e) => e.target.value && change({ to: e.target.value })} /></div>

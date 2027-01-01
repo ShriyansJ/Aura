@@ -24,8 +24,9 @@ fn main() -> Result<()> {
     c.SetIsPauseEnabled(true)?;
     c.SetIsNextEnabled(true)?;
     c.SetShuffleEnabled(false)?;
+    c.SetAutoRepeatMode(MediaPlaybackAutoRepeatMode::None)?;
     let (tx, rx) = mpsc::channel::<(String, i64)>();
-    let (a, b, d) = (tx.clone(), tx.clone(), tx);
+    let (a, b, r, d) = (tx.clone(), tx.clone(), tx.clone(), tx);
     c.ButtonPressed(&TypedEventHandler::new(move |_, e: Ref<SystemMediaTransportControlsButtonPressedEventArgs>| {
         let name = match e.ok()?.Button()? {
             SystemMediaTransportControlsButton::Play => "play",
@@ -42,6 +43,10 @@ fn main() -> Result<()> {
     }))?;
     c.ShuffleEnabledChangeRequested(&TypedEventHandler::new(move |_, e: Ref<ShuffleEnabledChangeRequestedEventArgs>| {
         let _ = d.send(("shuffle".into(), e.ok()?.RequestedShuffleEnabled()? as i64));
+        Ok(())
+    }))?;
+    c.AutoRepeatModeChangeRequested(&TypedEventHandler::new(move |_, e: Ref<AutoRepeatModeChangeRequestedEventArgs>| {
+        let _ = r.send(("repeat".into(), e.ok()?.RequestedAutoRepeatMode()?.0 as i64));
         Ok(())
     }))?;
     let mut length = TimeSpan::default();
@@ -62,6 +67,7 @@ fn main() -> Result<()> {
                 "pause" => p.Pause().and_then(|_| c.SetPlaybackStatus(MediaPlaybackStatus::Paused))?,
                 "seek" => show(TimeSpan { Duration: x }, length)?,
                 "shuffle" => c.SetShuffleEnabled(x == 1)?,
+                "repeat" => c.SetAutoRepeatMode(MediaPlaybackAutoRepeatMode(x as i32))?,
                 _ => {}
             }
             let mut f = fs::OpenOptions::new().append(true).create(true).open(dir.join("did.txt")).unwrap();

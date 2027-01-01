@@ -1,13 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { Minus, Square, X } from '@phosphor-icons/react';
 import { fileUrl, onProblem } from '../lib/bridge';
 import { flush, monitors, wallpapers } from '../lib/store';
+import { hex } from '../theme/theme';
 import { useLook } from '../theme/useLook';
 
 /** AURA's ordinary window: glass over the desktop picture, with its own title bar. `bar` sits in the title bar. */
 export function Frame({ title, bar, children, beforeClose }: { title?: string; bar?: ReactNode; children: ReactNode; beforeClose?: () => Promise<void> }) {
-  useLook();
+  const look = useLook();
   const win = getCurrentWindow();
   const [error, setError] = useState<string | null>(null);
   useEffect(() => onProblem(setError), []);
@@ -40,20 +41,20 @@ export function Frame({ title, bar, children, beforeClose }: { title?: string; b
   }, [beforeClose]);
 
   return (
-    <div className="relative isolate flex h-full flex-col overflow-hidden bg-tint">
+    <div className="relative isolate flex h-full flex-col overflow-hidden bg-tint" style={{ '--tint': hex(look.frame).join(' ') } as CSSProperties}>
       <div className="absolute inset-0 -z-10" style={{ ...back, filter: 'blur(40px) saturate(1.3)', transform: 'scale(1.06)' }} />
-      <div className="absolute inset-0 -z-10 bg-[rgb(var(--tint)/.86)]" />
-      <div data-tauri-drag-region className={`z-20 flex h-10 flex-none items-center ${title === undefined ? 'absolute inset-x-0 top-0' : 'pl-4'}`}>
+      <div className="frame-tint absolute inset-0 -z-10" />
+      <div data-tauri-drag-region className={`z-20 flex h-13 flex-none items-center ${title === undefined ? 'pointer-events-none absolute inset-x-0 top-0' : 'pl-5'}`}>
         {title !== undefined && <h1 className="display pointer-events-none mr-4 flex-none text-[0.98rem]">{title}</h1>}
         {bar}
-        <div className="ml-auto flex h-full flex-none">
-          <button className="grid w-11 place-items-center hover:bg-fill" aria-label="Minimise" onClick={() => void win.minimize()}><Minus size={14} /></button>
-          <button className="grid w-11 place-items-center hover:bg-fill" aria-label="Maximise" onClick={() => void win.toggleMaximize()}><Square size={12} /></button>
-          <button className="grid w-11 place-items-center hover:bg-[#c42b1c] hover:text-white" aria-label="Close" onClick={() => void win.close()}><X size={15} /></button>
+        <div className="pointer-events-auto ml-auto flex flex-none gap-2 pr-3.5 pl-3">
+          <button className="icon-btn !bg-fill hover:!bg-fill2" aria-label="Minimise" onClick={() => void win.minimize()}><Minus size={14} weight="bold" /></button>
+          <button className="icon-btn !bg-fill hover:!bg-fill2" aria-label="Maximise" onClick={() => void win.toggleMaximize()}><Square size={12} weight="bold" /></button>
+          <button className="icon-btn !bg-fill hover:!bg-[#c42b1c] hover:!text-white" aria-label="Close" onClick={() => void win.close()}><X size={14} weight="bold" /></button>
         </div>
       </div>
       <div className="relative min-h-0 flex-1">{children}</div>
-      {error && <div role="alert" className="rise absolute bottom-5 left-1/2 z-50 flex max-w-lg -translate-x-1/2 items-center gap-3 rounded-xl bg-accent px-4 py-2.5 text-(--on-accent) shadow-xl shadow-black/40">{error}<button aria-label="Dismiss" onClick={() => setError(null)}><X /></button></div>}
+      {error && <div role="alert" className="rise absolute bottom-5 left-1/2 z-50 flex max-w-lg -translate-x-1/2 items-center gap-3 rounded-xl bg-ink px-4 py-2.5 text-tint shadow-xl shadow-black/40">{error}<button aria-label="Dismiss" onClick={() => setError(null)}><X /></button></div>}
     </div>
   );
 }

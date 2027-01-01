@@ -8,8 +8,10 @@ use crate::system::hands_off;
 use crate::{files, http, monitors, pictures};
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
+use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN};
 use windows::Win32::System::Com::{CoTaskMemFree, IDataObject};
 use windows::Win32::System::Ole::{DROPEFFECT_COPY, DROPEFFECT_LINK};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
@@ -77,14 +79,20 @@ pub fn shelf_do(store: State<Store>, kind: String, id: String, action: String) -
 /// A picture of the file as File Explorer shows it.
 #[tauri::command(async)]
 pub fn shelf_picture(app: AppHandle, store: State<Store>, kind: String, id: String) -> Res<String> {
-    let p = path(&store, if kind == "recording" { "recording" } else { "shelf" }, &id)?;
-    let m = std::fs::metadata(&p).map_err(err)?;
+    picture(&app, &path(&store, if kind == "recording" { "recording" } else { "shelf" }, &id)?)
+}
+
+pub fn picture(app: &AppHandle, p: &Path) -> Res<String> {
+    let m = std::fs::metadata(p).map_err(err)?;
     let dir = app.path().app_local_data_dir().map_err(err)?.join("previews");
     std::fs::create_dir_all(&dir).map_err(err)?;
     let out = dir.join(format!("{}.png", monitors::hash(&format!("{}{:?}", p.display(), m.modified().ok()))));
     if !out.exists() {
         let _com = Com::new();
-        unsafe { dock::extract_icon(&p.to_string_lossy(), 256, SIIGBF_BIGGERSIZEOK) }?.save(&out).map_err(err)?;
+        // A file that only exists online would be downloaded for its preview, so it gets its plain icon.
+        let online = m.file_attributes() & (FILE_ATTRIBUTE_OFFLINE.0 | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS.0 | FILE_ATTRIBUTE_RECALL_ON_OPEN.0) != 0;
+        let how = if online { SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK } else { SIIGBF_BIGGERSIZEOK };
+        unsafe { dock::extract_icon(&p.to_string_lossy(), 256, how) }?.save(&out).map_err(err)?;
     }
     Ok(out.to_string_lossy().into())
 }
@@ -97,6 +105,10 @@ pub fn shelf_drag(window: WebviewWindow, store: State<Store>, ids: Vec<String>) 
     if paths.is_empty() {
         return Err("That file has been moved or deleted.".into());
     }
+    drag(window, paths)
+}
+
+pub fn drag(window: WebviewWindow, paths: Vec<PathBuf>) -> Res<()> {
     if hands_off(&format!("drag {}", paths.len())) {
         return Ok(());
     }

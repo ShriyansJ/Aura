@@ -36,6 +36,8 @@ await sect('music', async () => {
   ok('track arrives from another program', await until(async () => (await invoke('media_now'))?.title === 'Auld Lang Syne', 9000));
   const now = await invoke('media_now');
   if (now?.title !== 'Auld Lang Syne') return;
+  for (const on of [true, false]) { await invoke('media_control', { action: 'shuffle' }); ok(`shuffle turns ${on ? 'on' : 'off'}`, await until(async () => (await invoke('media_now'))?.shuffle === on), await invoke('media_now')); }
+  for (const mode of ['list', 'track', 'none']) { await invoke('media_control', { action: 'repeat' }); ok(`repeat goes to ${mode}`, await until(async () => (await invoke('media_now'))?.repeat === mode), await invoke('media_now')); }
   ok('no lyrics are fetched before they are turned on', (await invoke('lyrics_get', { title: now.title, artist: now.artist, album: '', seconds: 152 })).synced === null);
   await desktop.press(`(${`[...document.querySelectorAll('button')].find(b=>b.textContent==='Turn on lyrics')`})`);
   ok('lyrics load', await until(() => desktop.js(`document.querySelectorAll('[data-now]').length===1`), 9000));
@@ -117,7 +119,7 @@ await sect('discord', async () => {
   await send('SPEAKING_START', { user_id: '2' }); ok('speaking shows', await until(async () => (await d()).call.members[1].speaking)); await sleep(250);
   await desktop.shot(`${out}/discord.png`); await notch.shot(`${out}/notch-call.png`);
   await notch.mouse('mouseMoved', await notch.js('innerWidth/2'), 4); await sleep(900); await notch.shot(`${out}/notch-call-open.png`);
-  ok('open notch names the channel', (await text(notch)).includes('Lounge')); await notch.press('[aria-label="Mute"]');
+  ok('open notch names the channel', await notch.js(`!!document.querySelector('[title*="Lounge"]')`)); await notch.press('[aria-label="Mute"]');
   ok('mute reaches Discord', await until(async () => (await mock()).settings.mute) && await until(async () => (await d()).mute));
   await send('VOICE_STATE_CREATE', { voice_state: {}, user: { id: '4', username: 'kim' }, nick: 'Kim' }); await send('VOICE_STATE_DELETE', { voice_state: {}, user: { id: '2' } });
   ok('people come and go', await until(async () => (await d()).call.members.map((m) => m.name).join() === 'Robin,Alex,Kim'));
@@ -137,18 +139,18 @@ await sect('looks', async () => {
   await set({ music: { lyrics: true }, discord: { enabled: true, clientId: '123456789012345678' } });
   await until(async () => (await invoke('discord_now')).status === 'sign-in'); await invoke('discord_do', { action: 'sign-in' }); await until(async () => (await invoke('discord_now')).call);
   await send('SPEAKING_START', { user_id: '2' }); await sleep(1500); await notch.shot(`${out}/rest.png`);
-  const pill = () => notch.js(`(()=>{const g=document.querySelector('.glass').getBoundingClientRect();return Math.round(g.width)})()`);
+  const pill = () => notch.js(`(()=>{const g=document.querySelector('.notch').getBoundingClientRect();return Math.round(g.width)})()`);
   ok('resting notch holds words and faces', (await pill()) > 150, await pill());
   await notch.mouse('mouseMoved', await notch.js('innerWidth/2'), 4); await sleep(1000); await notch.shot(`${out}/open.png`);
-  ok('open notch fits everything', await notch.js(`[...document.querySelectorAll('.glass button')].every(b=>{const r=b.getBoundingClientRect(),g=document.querySelector('.glass').getBoundingClientRect();return r.left>=g.left&&r.right<=g.right&&r.bottom<=g.bottom})`));
+  ok('open notch fits everything', await notch.js(`[...document.querySelectorAll('.notch button')].every(b=>{const r=b.getBoundingClientRect(),g=document.querySelector('.notch').getBoundingClientRect();return r.left>=g.left&&r.right<=g.right&&r.bottom<=g.bottom})`));
   await invoke('focus_start', { mode: 'work', minutes: 20, day: '2027-01-01', label: '' }); await sleep(900); await notch.shot(`${out}/open3.png`);
-  ok('and a focus session too', await notch.js(`[...document.querySelectorAll('.glass button')].every(b=>{const r=b.getBoundingClientRect(),g=document.querySelector('.glass').getBoundingClientRect();return r.left>=g.left&&r.right<=g.right})`));
+  ok('and a focus session too', await notch.js(`[...document.querySelectorAll('.notch button')].every(b=>{const r=b.getBoundingClientRect(),g=document.querySelector('.notch').getBoundingClientRect();return r.left>=g.left&&r.right<=g.right})`));
   await notch.mouse('mouseMoved', 5, 400); await invoke('focus_reset'); await sleep(1300);
-  await shell(true); await sleep(900); await notch.shot(`${out}/game.png`); ok('in a game it stays small and shows the call', (await pill()) < 480 && (await notch.js(`document.querySelectorAll('.glass [title]').length`)) >= 3);
-  await set({ gaming: { call: false } }); await sleep(400); ok('the call can be left out of games', (await notch.js(`document.querySelectorAll('.glass [title]').length`)) === 0); await set({ gaming: { call: true } });
+  await shell(true); await sleep(900); await notch.shot(`${out}/game.png`); ok('in a game it stays small and shows the call', (await pill()) < 480 && (await notch.js(`document.querySelectorAll('.notch [title]').length`)) >= 3);
+  await set({ gaming: { call: false } }); await sleep(400); ok('the call can be left out of games', (await notch.js(`document.querySelectorAll('.notch [title]').length`)) === 0); await set({ gaming: { call: true } });
   await shell(false); await desktop.shot(`${out}/desk.png`);
   await invoke('settings_open', { page: 'notifications' }); await sleep(1500); const w = (await surfaces()).settings; await set({ notifications: { enabled: true } });
-  for (const p of ['notifications', 'messages', 'discord', 'music', 'gaming']) { await w.press(`(${`[...document.querySelectorAll('nav button')].find(b=>b.textContent.toLowerCase()==='${p}')`})`); await sleep(450); await w.shot(`${out}/set-${p}.png`, false); }
+  for (const p of ['notifications', 'messages', 'discord', 'music', 'gaming']) { await invoke('settings_open', { page: p }); await sleep(450); ok(`the ${p} page opens`, await w.js(`document.querySelector('main [role=tab][aria-selected=true]')?.textContent.toLowerCase()==='${p}'`), await w.js(`document.querySelector('main header')?.innerText`)); await w.shot(`${out}/set-${p}.png`, false); }
   if (w.logs.length) ok('settings console clean', false, w.logs[0].slice(0, 300));
   await w.js(`document.querySelector('[aria-label="Close"]').click()`).catch(() => {});
   writeFileSync(`${tmp}/cmd.txt`, 'quit'); await invoke('discord_do', { action: 'sign-out' });

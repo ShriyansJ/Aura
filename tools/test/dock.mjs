@@ -3,7 +3,9 @@ import { surfaces, sleep } from './cdp.mjs';
 const { dock } = await surfaces();
 let fail = 0;
 const ok = (n, g, x = '') => { if (!g) fail++; console.log(g ? 'ok  ' : 'FAIL', n, g ? '' : x); };
-const info = () => dock.js(`(()=>{const g=document.querySelector('.glass').getBoundingClientRect();return {x:g.x,w:g.width,top:g.top,bottom:g.bottom,H:innerHeight,magnify:1.4,size:Math.min(...[...document.querySelectorAll('[data-icon]')].map(e=>e.offsetWidth))}})()`);
+const info = () => dock.js(`(()=>{const g=document.querySelector('.glass').getBoundingClientRect();return {x:g.x,w:g.width,top:g.top,bottom:g.bottom,H:innerHeight,magnify:1.3,size:Math.min(...[...document.querySelectorAll('[data-icon]')].map(e=>e.offsetWidth))}})()`);
+// Another test may have left the pointer on the dock.
+await dock.mouse('mouseMoved', 2, 2); await sleep(900);
 const rest = await info();
 // Records every painted frame, so nothing between two checks is missed.
 const record = () => dock.js(`(()=>{window.rec=[];const f=()=>{if(!window.rec)return;const g=document.querySelector('.glass').getBoundingClientRect();rec.push([Math.round(g.width*10)/10,...[...document.querySelectorAll('[data-icon]')].map(e=>+(e.style.getPropertyValue('--k')||1))]);requestAnimationFrame(f)};f()})()`);
@@ -23,7 +25,7 @@ for (const [name, y] of [['across the icons', (rest.top + rest.bottom) / 2], ['a
   for (let i = 0; i < 60; i++) { dock.mouse('mouseMoved', rest.x + rest.w / 2 + (i % 2), y - (i % 2)); await sleep(4); }
   const s = await stop(); const w = s.map((f) => f[0]);
   ok(`sizes hold still while the pointer trembles ${name}`, Math.max(...w) - Math.min(...w) < 3, `${Math.min(...w)} to ${Math.max(...w)}`);
-  ok(`the icon under the pointer is enlarged ${name}`, Math.max(...s.at(-1).slice(1)) > 1.3, String(Math.max(...s.at(-1).slice(1))));
+  ok(`the icon under the pointer is enlarged ${name}`, Math.max(...s.at(-1).slice(1)) > 1 + (rest.magnify - 1) * 0.8, String(Math.max(...s.at(-1).slice(1))));
 }
 await dock.mouse('mouseMoved', 2, 2); await sleep(900);
 const end = await info();

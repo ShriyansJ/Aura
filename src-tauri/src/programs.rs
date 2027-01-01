@@ -4,10 +4,11 @@
 use crate::dock::{self, InstalledApp};
 use crate::wallpaper::Com;
 use crate::monitors::{unwide, wide};
-use crate::store::{err, Res};
+use crate::store::{err, Res, Store};
 use crate::system::hands_off;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
+use tauri::{AppHandle, State};
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 use windows::ApplicationModel::PackageSignatureKind;
 use windows::Management::Deployment::{PackageManager, PackageTypes};
@@ -19,14 +20,14 @@ use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 #[derive(Serialize, Clone, Default, Debug)]
 pub struct Program {
     id: String,
-    name: String,
-    publisher: String,
+    pub name: String,
+    pub publisher: String,
     version: String,
     /// What the installer reported, which many leave out.
     size: Option<u64>,
     /// YYYY-MM-DD.
     installed: Option<String>,
-    folder: Option<String>,
+    pub folder: Option<String>,
     /// Something Windows can draw an icon for.
     icon: Option<String>,
     /// Its entry in the Start menu.
@@ -170,6 +171,18 @@ fn civil(days: i64) -> String {
     format!("{:04}-{month:02}-{:02}", y + era * 400 + (month <= 2) as i64, doy - (153 * m + 2) / 5 + 1)
 }
 
+/// A name without its version: "Blender 5.2.1" and "Blender", "VLC media player" and "VLC media player (64-bit)".
+pub fn plain(s: &str) -> String {
+    s.to_lowercase().split(|c: char| c == '(' || c.is_whitespace()).filter(|w| !w.is_empty() && !w.starts_with(|c: char| c.is_ascii_digit()) && !matches!(w.trim_end_matches(')'), "x64" | "x86" | "64-bit" | "version")).map(String::from).collect::<Vec<_>>().join(" ")
+}
+
+/// Everything installed, without looking anything up in the Start menu.
+pub fn installed() -> Vec<Program> {
+    let mut all = desktop();
+    all.extend(packaged().unwrap_or_default());
+    all
+}
+
 /// The Start menu entry that opens a program: a Store app's own, one inside its folder, or one with its name.
 fn entry<'a>(p: &Program, menu: &'a [InstalledApp]) -> Option<&'a InstalledApp> {
     let id = |a: &InstalledApp| a.target.trim_start_matches(r"shell:AppsFolder\").to_lowercase();
@@ -177,8 +190,6 @@ fn entry<'a>(p: &Program, menu: &'a [InstalledApp]) -> Option<&'a InstalledApp> 
         let start = format!("{}!", family.to_lowercase());
         return menu.iter().find(|a| id(a).starts_with(&start));
     }
-    // "Blender 5.2.1" and "Blender", "VLC media player" and "VLC media player (64-bit)".
-    let plain = |s: &str| s.to_lowercase().split(|c: char| c == '(' || c.is_whitespace()).filter(|w| !w.is_empty() && !w.starts_with(|c: char| c.is_ascii_digit()) && !matches!(w.trim_end_matches(')'), "x64" | "x86" | "64-bit" | "version")).map(String::from).collect::<Vec<_>>().join(" ");
     let want = plain(&p.name);
     let same = menu.iter().filter(|a| !a.title.to_lowercase().starts_with("uninstall")).find(|a| !want.is_empty() && plain(&a.title) == want);
     same.or_else(|| {
@@ -195,8 +206,7 @@ fn entry<'a>(p: &Program, menu: &'a [InstalledApp]) -> Option<&'a InstalledApp> 
 #[tauri::command(async)]
 pub fn programs_list() -> Res<Vec<Program>> {
     let menu = dock::apps_list()?;
-    let mut all = desktop();
-    all.extend(packaged().unwrap_or_default());
+    let mut all = installed();
     for p in &mut all {
         p.target = entry(p, &menu).map(|a| a.target.clone());
         // The Start menu's picture is the right one; an installer's is often a generic box.
@@ -256,7 +266,7 @@ fn split(cmd: &str) -> (String, String) {
 
 /// Starts the program's own uninstaller, which asks before it does anything. Windows asks for permission if needed.
 #[tauri::command(async)]
-pub fn program_uninstall(id: String) -> Res<()> {
+pub fn program_uninstall(app: AppHandle, store: State<Store>, id: String) -> Res<()> {
     let p = find(&id)?;
     if p.store {
         return crate::quick::windows_page("apps".into());
@@ -267,6 +277,7 @@ pub fn program_uninstall(id: String) -> Res<()> {
     let (exe, args) = split(&p.command);
     // Windows Installer entries often point at "change" instead of "remove".
     let args = if exe.to_ascii_lowercase().contains("msiexec") { args.replacen("/I{", "/X{", 1) } else { args };
+    crate::leftovers::remember(&app, &store, &p)?;
     if hands_off(&format!("uninstall {}", p.name)) {
         return Ok(());
     }

@@ -6,6 +6,7 @@ import { editing, moduleFor, monitors, patch, putRecord, shell, useMonitor, useR
 import { Glass } from '../theme/Glass';
 import { useLook } from '../theme/useLook';
 import { grow, useRegion } from '../ui/region';
+import { addWidget } from '../widgets/add';
 import { Options } from '../widgets/Options';
 import { bare, widgets } from '../widgets/registry';
 
@@ -57,9 +58,7 @@ export default function Desktop() {
   // A widget added from the settings window.
   const add = useRef((_: string) => {});
   add.current = (kind: string) => {
-    const [w, h] = widgets[kind].size;
-    const box = settle({ x: (area.w - w) / 2, y: (area.h - h) / 2, w, h }, boxes, area.w, area.h, cfg.snap);
-    put({ kind, monitor: m.key, ...box, rw: area.w, rh: area.h, config: {} });
+    addWidget(kind, m, rows ?? [], cfg);
   };
   useEffect(() => on<{ kind: string; monitor: string }>('widget:add', (e) => e.monitor === m.key && widgets[e.kind] && add.current(e.kind)), [m.key]);
 
@@ -191,7 +190,7 @@ function Placed({ row, box, ox, oy, delay, edit, visible, picked, others, onPick
         <>
           <div tabIndex={0} role="button" aria-label={`${def.title}. Drag or use the arrow keys to move, hold Shift to resize.`} onFocus={onPick} onKeyDown={nudge} onPointerDown={start(false)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} className={`absolute inset-0 cursor-move touch-none rounded-(--radius) transition-shadow ${picked ? 'shadow-[0_0_0_2px_rgb(var(--accent))]' : 'shadow-[0_0_0_1px_rgb(var(--text)/.3)] hover:shadow-[0_0_0_2px_rgb(var(--text)/.55)]'}`} />
           <button className="icon-btn sm solid absolute top-1.5 right-1.5" aria-label={`Remove ${def.title}`} onClick={onRemove}><X size={13} weight="bold" /></button>
-          <div onPointerDown={start(true)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} className="absolute right-1.5 bottom-1.5 grid size-5 cursor-nwse-resize touch-none place-items-center rounded-full bg-accent text-(--on-accent)"><ArrowsInSimple size={12} weight="bold" className="rotate-90" /></div>
+          <div onPointerDown={start(true)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} className="absolute right-1.5 bottom-1.5 grid size-5 cursor-nwse-resize touch-none place-items-center rounded-full bg-ink text-tint"><ArrowsInSimple size={12} weight="bold" className="rotate-90" /></div>
           {picked && !live && (
             <div className="absolute z-50" style={{ [side]: b.w + 12, [low ? 'bottom' : 'top']: 0 }}>
               <Glass at={{ left: side === 'left' ? ox + b.x + b.w + 12 : ox + b.x - 12 - 248, ...(low ? { bottom: innerHeight - oy - b.y - b.h } : { top: oy + b.y }) }} w={248} h={420} className="rise w-62 p-3">

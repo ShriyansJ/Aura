@@ -55,7 +55,7 @@ export default function Clipboard() {
             {!shown.length && <li className="pt-10 text-center text-dim">{q ? 'Nothing matches.' : 'Copy something and it appears here.'}</li>}
             {shown.map((c) => (
               <li key={c.id} className="group relative">
-                <button className={`block w-full rounded-xl px-3.5 py-2.5 text-left transition-colors ${copied === c.id ? 'bg-accent text-(--on-accent)' : 'bg-fill hover:bg-fill2'}`} aria-label={`Copy ${clipText(c).slice(0, 60)}`} onClick={() => copy(c)}>
+                <button className={`block w-full rounded-xl px-3.5 py-2.5 text-left transition-colors ${copied === c.id ? 'bg-ink text-tint' : 'bg-fill hover:bg-fill2'}`} aria-label={`Copy ${clipText(c).slice(0, 60)}`} onClick={() => copy(c)}>
                   {c.kind === 'image' ? <img src={fileUrl(c.file!)} alt="" loading="lazy" draggable={false} className="max-h-40 max-w-full rounded-md" /> : <span className="line-clamp-4 pr-5 leading-snug [overflow-wrap:anywhere] whitespace-pre-wrap">{clipText(c)}</span>}
                   <span className={`num mt-1.5 flex gap-2 text-[0.7rem] ${copied === c.id ? '' : 'text-dim'}`}>{copied === c.id ? 'Copied' : <>{c.app && <span>{c.app}</span>}<span>{ago(c.at, now)}</span>{c.length > 300 && <span>{c.length.toLocaleString()} characters</span>}</>}</span>
                 </button>

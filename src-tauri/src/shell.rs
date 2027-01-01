@@ -29,6 +29,7 @@ const TIMER_SCAN: usize = 1;
 const TIMER_DISPLAY: usize = 2;
 /// Posted to the listener when keys or clipboard settings change, because both belong to its thread.
 const WM_SYNC: u32 = WM_APP + 1;
+const WM_RESCAN: u32 = WM_APP + 2;
 
 #[derive(Serialize, Clone, Default, PartialEq, Debug)]
 pub struct ShellState {
@@ -52,6 +53,13 @@ pub fn listener() -> Option<HWND> {
 pub fn sync() {
     unsafe {
         let _ = PostMessageW(listener(), WM_SYNC, WPARAM(0), LPARAM(0));
+    }
+}
+
+/// Looks again at which windows cover the desktop, once things settle.
+pub fn rescan() {
+    unsafe {
+        let _ = PostMessageW(listener(), WM_RESCAN, WPARAM(0), LPARAM(0));
     }
 }
 
@@ -109,6 +117,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             apply(hwnd);
             return LRESULT(0);
         }
+        WM_RESCAN => {
+            SetTimer(Some(hwnd), TIMER_SCAN, 120, None);
+            return LRESULT(0);
+        }
         WM_HOTKEY => {
             if let Some(app) = APP.get() {
                 crate::tools::pressed(app, wp.0);
@@ -136,6 +148,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         m if m != 0 && m == TASKBAR_CREATED.load(Ordering::Relaxed) => {
             if let Some(app) = APP.get() {
                 app.state::<Engine>().request(Job::Rebuild);
+                // Explorer started again with a new taskbar that knows nothing of this.
+                if let Err(e) = crate::taskbar::sync(app) {
+                    eprintln!("[taskbar] {e}");
+                }
             }
         }
         _ => {}
@@ -231,7 +247,9 @@ fn compute() -> ShellState {
             }
             let mut pid = 0;
             GetWindowThreadProcessId(h, Some(&mut pid));
-            if pid == me || is_shell(&class_of(h)) {
+            // AURA's own windows count once maximised. Its surfaces never are.
+            let mine = pid == me;
+            if is_shell(&class_of(h)) || (mine && !IsZoomed(h).as_bool()) {
                 continue;
             }
             let Some(m) = monitors::describe(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST)) else { continue };
@@ -246,7 +264,7 @@ fn compute() -> ShellState {
             }
             // With an auto-hidden taskbar a maximised window also fills the screen, but keeps its caption.
             let caption = GetWindowLongPtrW(h, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0;
-            if fills && h == fg && !(zoomed && caption) {
+            if fills && h == fg && !mine && !(zoomed && caption) {
                 st.fullscreen = Some(m.id.clone());
             }
             if !st.covered.contains(&m.id) {
@@ -260,6 +278,7 @@ fn compute() -> ShellState {
 
 fn scan() {
     let Some(app) = APP.get() else { return };
+    crate::taskbar::keep();
     let next = compute();
     let mut game = false;
     let changed = {
