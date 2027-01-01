@@ -146,8 +146,9 @@ await sect('looks', async () => {
   await invoke('focus_start', { mode: 'work', minutes: 20, day: '2027-01-01', label: '' }); await sleep(900); await notch.shot(`${out}/open3.png`);
   ok('and a focus session too', await notch.js(`[...document.querySelectorAll('.notch button')].every(b=>{const r=b.getBoundingClientRect(),g=document.querySelector('.notch').getBoundingClientRect();return r.left>=g.left&&r.right<=g.right})`));
   await notch.mouse('mouseMoved', 5, 400); await invoke('focus_reset'); await sleep(1300);
-  await shell(true); await sleep(900); await notch.shot(`${out}/game.png`); ok('in a game it stays small and shows the call', (await pill()) < 480 && (await notch.js(`document.querySelectorAll('.notch [title]').length`)) >= 3);
-  await set({ gaming: { call: false } }); await sleep(400); ok('the call can be left out of games', (await notch.js(`document.querySelectorAll('.notch [title]').length`)) === 0); await set({ gaming: { call: true } });
+  await shell(true); await sleep(900); ok('in a game the notch is gone, even with music and a call', await notch.js(`!document.querySelector('.notch')`));
+  await set({ gaming: { notch: 'compact' } }); await sleep(900); await notch.shot(`${out}/game.png`); ok('in a game it stays small and shows the call', (await pill()) < 480 && (await notch.js(`document.querySelectorAll('.notch [title]').length`)) >= 3);
+  await set({ gaming: { call: false } }); await sleep(400); ok('the call can be left out of games', (await notch.js(`document.querySelectorAll('.notch [title]').length`)) === 0); await set({ gaming: { call: true, notch: 'hide' } });
   await shell(false); await desktop.shot(`${out}/desk.png`);
   await invoke('settings_open', { page: 'notifications' }); await sleep(1500); const w = (await surfaces()).settings; await set({ notifications: { enabled: true } });
   for (const p of ['notifications', 'messages', 'discord', 'music', 'gaming']) { await invoke('settings_open', { page: p }); await sleep(450); ok(`the ${p} page opens`, await w.js(`document.querySelector('main [role=tab][aria-selected=true]')?.textContent.toLowerCase()==='${p}'`), await w.js(`document.querySelector('main header')?.innerText`)); await w.shot(`${out}/set-${p}.png`, false); }

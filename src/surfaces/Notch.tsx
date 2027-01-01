@@ -57,7 +57,8 @@ export default function Notch() {
   useEvent<number[]>('notify:gone', useCallback((ids) => setNote((n) => (n && ids.includes(n.id) ? null : n)), []));
   // Turning notifications off, or moving them elsewhere, takes away one that is waiting here.
   useEffect(() => void (inNotch || setNote(null)), [inNotch]);
-  const shownNote = mode === 'hide' ? null : note;
+  // Only the ones allowed during games arrive at all. One that was already up goes when the game starts.
+  const shownNote = gaming && s.gaming.notifications === 'hide' ? null : note;
 
   const open = !!shownNote || (mode === 'normal' && (over || peek));
   const lyrics = useLyrics(t, cfg.showLyrics && !!t?.playing && mode !== 'hide');
@@ -176,14 +177,16 @@ export default function Notch() {
     return () => clearTimeout(h);
   }, [want[0], want[1]]);
   const roomy = reach[0] > 0;
-  const hidden = mode === 'hide';
+  // Over a game there is nothing to see unless there is something to say, or it would cover the game for no reason.
+  const bare = !open && (mode === 'hide' || (mode === 'compact' && !parts.length));
+  const hidden = bare && !roomy;
   const hitW = Math.max(idle.w + 28, 200);
   const rest: Rect = mode === 'compact' ? [mid - idle.w / 2 - 16, 0, idle.w + 32, idle.h + 12] : [mid - hitW / 2, 0, hitW, Math.max(cfg.trigger, quiet ? 1 : idle.h + 1)];
   const full: Rect = [mid - Math.max(W, reach[0]) / 2 - 26, 0, Math.max(W, reach[0]) + 52, Math.max(H, reach[1]) + 24];
   useRegion(hidden ? [] : roomy || open ? [full] : [rest]);
 
   if (hidden) return null;
-  const invisible = cfg.autoHide && !open && !roomy;
+  const invisible = bare || (cfg.autoHide && !open && !roomy);
   const View = tab.view;
   const glow = shownNote ? 'note' : open ? (tab.id === 'call' ? 'call' : tab.id === 'music' && t?.art ? 'art' : 'look') : 'none';
   // Always black, so its text is always white whatever the panels are made of.

@@ -373,6 +373,7 @@ fn main() {
                 std::process::exit(result.is_err() as i32);
             }
             dock::seed(&store)?;
+            dock::mend(&store)?;
             app.manage(media::Media::start(h.clone()));
             app.manage(focus::Focus::start(h.clone()));
             app.manage(reminders::Reminders::start(h.clone()));

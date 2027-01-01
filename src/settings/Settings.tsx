@@ -260,10 +260,10 @@ function Gaming() {
     <>
       <Group note="Starts when an app fills the whole screen, and ends when it stops. In games AURA never takes clicks or keys.">
         {b.toggle('auto', 'Turn on automatically')}
-        {b.pick('notch', 'Notch during games', [{ id: 'compact', name: 'Small, click-through' }, { id: 'hide', name: 'Hidden' }])}
-        {b.slider('opacity', 'Notch opacity', 0.2, 1, 0.05, pct)}
+        {b.pick('notch', 'Notch during games', [{ id: 'hide', name: 'Hidden' }, { id: 'compact', name: 'Small' }], 'Small shows music, calls and timers at the top of the game, and nothing when there are none.')}
+        {s.gaming.notch === 'compact' && b.slider('opacity', 'Notch opacity', 0.2, 1, 0.05, pct)}
         {b.pick('notifications', 'Notifications during games', [{ id: 'hide', name: 'Hold back' }, { id: 'priority', name: 'Priority only' }, { id: 'all', name: 'Show' }], 'Held back ones are kept in the list. Shown ones ignore the mouse.')}
-        {b.toggle('call', 'Discord call in the notch', 'Shows who is speaking and whether you are muted.')}
+        {s.gaming.notch === 'compact' && b.toggle('call', 'Discord call in the notch', 'Shows who is speaking and whether you are muted.')}
         {b.toggle('hideDock', 'Hide the dock')}
         {b.toggle('hideCompanion', 'Hide the companion')}
       </Group>

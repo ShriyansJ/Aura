@@ -127,7 +127,8 @@ export default function Dock() {
       if (!box) return;
       const mid = vertical ? box.top + box.height / 2 : box.left + box.width / 2;
       const order = [...list.current!.children] as HTMLElement[];
-      const width = (e: HTMLElement) => (e.dataset.icon ? pitch : 13 + cfg.gap);
+      // Besides icons there are separators, 13 wide with their margins, and the clock with its neighbours.
+      const width = (e: HTMLElement) => (e.dataset.icon ? pitch : (e.childElementCount ? tray : 13) + cfg.gap);
       let edge = mid - order.reduce((a, e) => a + width(e), 0) / 2;
       const centre = new Map<HTMLElement, number>();
       for (const e of order) {

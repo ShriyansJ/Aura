@@ -9,10 +9,12 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use std::path::Path;
 use tauri::{AppHandle, Emitter, Manager, State};
-use windows::core::{Interface, GUID, PCWSTR, PWSTR};
+use windows::core::{Interface, GUID, HSTRING, PCWSTR, PWSTR};
+use windows::Management::Deployment::PackageManager;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
+use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Shell::PropertiesSystem::*;
@@ -57,6 +59,45 @@ pub unsafe fn exe_of(pid: u32) -> Option<String> {
     ok.then(|| String::from_utf16_lossy(&buf[..n as usize]))
 }
 
+/// The app id of a program from the Store, which its windows do not always carry.
+unsafe fn store_id(pid: u32) -> Option<String> {
+    let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+    let mut buf = [0u16; 256];
+    let mut n = buf.len() as u32;
+    let r = GetApplicationUserModelId(h, &mut n, Some(PWSTR(buf.as_mut_ptr())));
+    let _ = CloseHandle(h);
+    (r == ERROR_SUCCESS).then(|| unwide(&buf))
+}
+
+/// The package family a file in the protected WindowsApps folder belongs to. Folders there are named
+/// `Name_Version_Architecture_Resource_Publisher`, and the version changes with every update.
+fn family_of(path: &str) -> Option<String> {
+    let at = path.to_lowercase().find(r"\windowsapps\")? + r"\windowsapps\".len();
+    let parts: Vec<_> = path.get(at..)?.split('\\').next()?.split('_').collect();
+    (parts.len() == 5).then(|| format!("{}_{}", parts[0], parts[4]))
+}
+
+/// Windows refuses to start Store apps by their file, so this finds the entry in the app list that does start them.
+fn store_app(path: &str) -> Option<String> {
+    let family = family_of(path)?;
+    let file = Path::new(path).file_name()?.to_str()?.to_lowercase();
+    let mut first = None;
+    for p in PackageManager::new().ok()?.FindPackagesByUserSecurityIdPackageFamilyName(&HSTRING::new(), &HSTRING::from(&family)).ok()? {
+        let ids: Vec<String> = p.GetAppListEntries().ok()?.into_iter().filter_map(|e| Some(e.AppUserModelId().ok()?.to_string())).collect();
+        // A package can hold several apps. Its manifest says which program each one runs.
+        let manifest = p.InstalledPath().ok().and_then(|d| std::fs::read_to_string(Path::new(&d.to_string()).join("AppxManifest.xml")).ok()).unwrap_or_default().to_lowercase();
+        let runs = |id: &String| {
+            let app = format!("id=\"{}\"", id.rsplit('!').next().unwrap_or_default().to_lowercase());
+            manifest.split("<application ").skip(1).filter_map(|t| t.split('>').next()).any(|t| t.contains(&app) && (t.contains(&format!("\\{file}\"")) || t.contains(&format!("\"{file}\""))))
+        };
+        if let Some(id) = ids.iter().find(|i| runs(i)) {
+            return Some(format!(r"shell:AppsFolder\{id}"));
+        }
+        first = first.or(ids.into_iter().next());
+    }
+    first.map(|id| format!(r"shell:AppsFolder\{id}"))
+}
+
 /// The product name from version info would need another API; the file name reads well enough as a fallback.
 pub fn stem(path: &str) -> String {
     let s = Path::new(path).file_stem().and_then(|s| s.to_str()).unwrap_or(path);
@@ -90,7 +131,8 @@ fn list_running() -> Vec<Running> {
             let Some(exe) = exe_of(pid) else { continue };
             let aumid = SHGetPropertyStoreForWindow::<IPropertyStore>(h)
                 .ok()
-                .and_then(|s| prop_string(&s, &PKEY_AppUserModel_ID));
+                .and_then(|s| prop_string(&s, &PKEY_AppUserModel_ID))
+                .or_else(|| family_of(&exe).and_then(|_| store_id(pid)));
             let key = aumid.clone().unwrap_or_else(|| exe.to_lowercase());
             let window = Window { hwnd: h.0 as isize, title: unwide(&t) };
             let active = h == fg;
@@ -203,8 +245,26 @@ pub fn seed(store: &Store) -> Res<()> {
     store.patch(&json!({"dock": {"items": items}})).map(|_| ())
 }
 
+/// Pins to the file of a Store app, made before this was understood, become pins to the app.
+pub fn mend(store: &Store) -> Res<()> {
+    let old = store.get("/dock/items").as_array().cloned().unwrap_or_default();
+    let mut items: Vec<Value> = vec![];
+    for i in &old {
+        let app = (i["kind"] == "path").then(|| i["target"].as_str().and_then(store_app)).flatten();
+        let new = app.map_or_else(|| i.clone(), |t| item("app", i["title"].as_str().unwrap_or_default(), &t));
+        if !items.iter().any(|x| x["id"] == new["id"]) {
+            items.push(new);
+        }
+    }
+    if items != old {
+        store.patch(&json!({"dock": {"items": items}}))?;
+    }
+    Ok(())
+}
+
 fn open(target: &str) -> Res<()> {
-    let t = wide(target);
+    let app = store_app(target);
+    let t = wide(app.as_deref().unwrap_or(target));
     let op = wide("open");
     let r = unsafe {
         ShellExecuteW(None, PCWSTR(op.as_ptr()), PCWSTR(t.as_ptr()), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL)
@@ -283,12 +343,13 @@ pub fn window_close(hwnd: isize) -> Res<()> {
 /// Pins a file, folder, shortcut or installed app.
 #[tauri::command(async)]
 pub fn dock_pin(app: AppHandle, store: State<Store>, target: String, title: String) -> Res<()> {
+    let title = if title.is_empty() { stem(&target) } else { title };
+    let target = store_app(&target).unwrap_or(target);
     let is_app = target.starts_with(r"shell:AppsFolder\");
     let own = tool(&target);
     if own.is_none() && !is_app && !Path::new(&target).exists() {
         return Err("That file does not exist.".into());
     }
-    let title = if title.is_empty() { stem(&target) } else { title };
     let new = own.unwrap_or_else(|| item(if is_app { "app" } else { "path" }, &title, &target));
     let mut items = store.get("/dock/items").as_array().cloned().unwrap_or_default();
     if items.iter().any(|i| i["id"] == new["id"]) {
@@ -415,3 +476,42 @@ pub unsafe fn extract_icon(target: &str, size: i32, how: SIIGBF) -> Res<image::R
     image::RgbaImage::from_raw(w as u32, h as u32, px).ok_or("bad icon size".into())
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn store_folders_give_their_family() {
+        let f = r"C:\Program Files\WindowsApps\SpotifyAB.SpotifyMusic_1.314.3042.0_x64__zpdnekdrzrea0\Spotify.exe";
+        assert_eq!(family_of(f).as_deref(), Some("SpotifyAB.SpotifyMusic_zpdnekdrzrea0"));
+        // Start-by-name files live in a folder of the same name, and do start.
+        assert_eq!(family_of(r"C:\Users\x\AppData\Local\Microsoft\WindowsApps\Spotify.exe"), None);
+        assert_eq!(family_of(r"C:\Program Files\Mozilla Firefox\firefox.exe"), None);
+    }
+
+    #[test]
+    fn pins_to_missing_store_apps_are_left_alone() {
+        let s = Store::open(Path::new(":memory:")).unwrap();
+        let gone = json!({"id": "a", "kind": "path", "title": "Gone", "target": r"C:\Program Files\WindowsApps\Aura.Nothing_1.0.0.0_x64__0000000000000\a.exe"});
+        let plain = json!({"id": "b", "kind": "path", "title": "Notes", "target": r"C:\notes.txt"});
+        s.patch(&json!({"dock": {"items": [gone, plain]}})).unwrap();
+        mend(&s).unwrap();
+        assert_eq!(s.get("/dock/items"), json!([gone, plain]));
+    }
+
+    /// Needs Spotify from the Store. Changes nothing and starts nothing.
+    #[test]
+    #[ignore]
+    fn spotify_is_found_even_from_an_old_version() {
+        let _com = Com::new();
+        let old = r"C:\Program Files\WindowsApps\SpotifyAB.SpotifyMusic_1.0.0.0_x64__zpdnekdrzrea0\Spotify.exe";
+        assert_eq!(store_app(old).as_deref(), Some(r"shell:AppsFolder\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"));
+        let s = Store::open(Path::new(":memory:")).unwrap();
+        s.patch(&json!({"dock": {"items": [{"id": "a", "kind": "path", "title": "Spotify", "target": old}]}})).unwrap();
+        mend(&s).unwrap();
+        let i = s.get("/dock/items")[0].clone();
+        assert_eq!((i["kind"].as_str(), i["title"].as_str()), (Some("app"), Some("Spotify")));
+        assert_eq!(i["aumid"], "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify");
+    }
+}

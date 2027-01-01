@@ -314,10 +314,16 @@ unsafe fn prepare(hwnd: HWND, kind: Kind) {
     }
     SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex as isize);
     let _ = SetWindowSubclass(hwnd, Some(subclass), 1, flags);
+    // Passes through the subclass, which takes the frame off.
+    SetWindowLongPtrW(hwnd, GWL_STYLE, GetWindowLongPtrW(hwnd, GWL_STYLE));
     // Nothing accepts input until the page says where its content is.
     if kind != Kind::Fx {
         SetWindowRgn(hwnd, Some(CreateRectRgn(0, 0, 0, 0)), true);
     }
+}
+
+fn frameless(style: u32) -> u32 {
+    style & !(WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX).0 | WS_POPUP.0
 }
 
 unsafe extern "system" fn subclass(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM, _: usize, flags: usize) -> LRESULT {
@@ -326,6 +332,12 @@ unsafe extern "system" fn subclass(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM, _
             let p = &mut *(l.0 as *mut WINDOWPOS);
             p.hwndInsertAfter = HWND_BOTTOM;
             p.flags &= !SWP_NOZORDER;
+        }
+        // The toolkit keeps a frame on borderless windows and only covers it. Once a window has a region Windows paints
+        // that frame itself, as an old-style title bar, so there must not be one.
+        WM_STYLECHANGING if w.0 as i32 == GWL_STYLE.0 => {
+            let s = &mut *(l.0 as *mut STYLESTRUCT);
+            s.styleNew = frameless(s.styleNew);
         }
         WM_MOUSEACTIVATE if flags & NO_ACTIVATE != 0 => return LRESULT(MA_NOACTIVATE as isize),
         // The engine owns sizes. Letting the toolkit react to a DPI change would fight it.

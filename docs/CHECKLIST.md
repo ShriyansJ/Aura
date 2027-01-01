@@ -66,7 +66,7 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 | Notch: Discord call, who is speaking, mute, deafen, leave | Partial | Works against a stand-in for Discord, not yet a real call |
 | Dock: pins, running apps, menus, reorder, magnify, four edges, auto-hide | Done | |
 | Dock: hides while a program is maximised, returns when the pointer reaches the edge | Done | Tested with AURA's own window and with another program's |
-| Dock: starting a pinned app, switching to an open one | Done | |
+| Dock: starting a pinned app, switching to an open one | Done | Store apps pinned by their file are turned into pins to the app. The lookup is tested, the click was not |
 | Dock: drop a file to pin it | Done | Tested with a made-up drop |
 | Dock: folders that open above it | Done | The first 60 files, newest first or by name. Dragging a file out with the real mouse was not tried |
 | Dock: how many notifications are waiting | Done | Counts what Windows passes on, which can differ from the number inside the app. Needs notifications turned on |
@@ -132,7 +132,8 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 | Screen recorder: any display, 30 or 60 fps, sound, microphone, pointer, folder | Partial | Encoding, sound timing and capture of the real screen were each tested. A full recording of your real screen was not made, for your privacy |
 | Website blocking: now, by schedule, in focus sessions | Partial | Rules tested in a real browser. The switch to your real proxy setting was only tested by writing back its own value. Does not apply to browsers or VPNs with their own proxy |
 | Gaming mode: notifications held back, priority only, or shown | Partial | The rules are tested. No notification was sent during a real game |
-| Gaming mode: Discord call and music in the small notch | Done | Seen with the fullscreen state switched on by the test |
+| Gaming mode: notch hidden in games | Done | The default. Seen with the fullscreen state switched on by the test |
+| Gaming mode: Discord call and music in the small notch | Done | A choice in Settings → Boost → Gaming. Draws nothing when there is nothing to show. Seen with the fullscreen state switched on by the test |
 | Gaming mode: dock hides, notch ignores clicks | Done | Tested with a fullscreen window, not a game. Nothing can draw over exclusive fullscreen |
 | Performance mode: high performance power plan, always or in games | Partial | The rules and the plan list are tested. The plan was not really switched |
 

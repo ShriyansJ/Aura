@@ -116,4 +116,17 @@ await set({ notifications: { enabled: false } }); ok('and leaves when notificati
   await set({ notifications: { place: 'corner' } }); ok('and leaves when they move to the corner', await until(async () => !(await shown()), 2500));
   await set({ notifications: { enabled: false, seconds: 6 } }); toast('-Clean');
 });
+await sect('game', async () => {
+  const shell = (on) => desktop.js(`window.__TAURI_INTERNALS__.invoke('plugin:event|emit',{event:'shell:state',payload:{fullscreen:${on ? 'window.__AURA__.monitor.id' : 'null'},covered:${on ? '[window.__AURA__.monitor.id]' : '[]'}}})`);
+  const drawn = () => notch.js(`(()=>{const e=document.querySelector('.notch');return !!e&&e.getBoundingClientRect().width>0&&getComputedStyle(e).opacity!=='0'})()`);
+  await set({ notch: { showMusic: false, showFocus: false, showDiscord: false } });
+  ok('the notch is there on the desktop', await until(drawn, 3000));
+  await shell(true); ok('and gone in a game', await until(async () => !(await drawn()), 2500));
+  await set({ gaming: { notch: 'compact' } }); await sleep(800); ok('the small one draws nothing when it has nothing to show', !(await drawn()));
+  await set({ notch: { showFocus: true } }); await invoke('focus_start', { mode: 'work', minutes: 20, day: '2027-01-01', label: '' });
+  ok('but shows a running timer', await until(drawn, 3000) && (await notch.js(`document.querySelector('.notch').getBoundingClientRect().width`)) > 50);
+  await invoke('focus_reset'); ok('and goes when that ends', await until(async () => !(await drawn()), 2500));
+  await set({ gaming: { notch: 'hide' } }); await shell(false); ok('it is back after the game', await until(drawn, 3000));
+  await set({ notch: { showMusic: true, showDiscord: true } });
+});
 console.log(fail ? `${fail} failed` : 'all passed'); process.exit(0);
