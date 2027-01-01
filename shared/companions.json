@@ -1,0 +1,127 @@
+{
+ "cell": [
+  62,
+  56
+ ],
+ "columns": 6,
+ "floor": 52,
+ "animations": {
+  "idle": {
+   "row": 0,
+   "frames": 6,
+   "fps": 4
+  },
+  "walk": {
+   "row": 1,
+   "frames": 6,
+   "fps": 9
+  },
+  "sit": {
+   "row": 2,
+   "frames": 6,
+   "fps": 3
+  },
+  "sleep": {
+   "row": 3,
+   "frames": 4,
+   "fps": 2
+  },
+  "work": {
+   "row": 4,
+   "frames": 4,
+   "fps": 6
+  },
+  "celebrate": {
+   "row": 5,
+   "frames": 6,
+   "fps": 9
+  },
+  "held": {
+   "row": 6,
+   "frames": 4,
+   "fps": 6
+  },
+  "pet": {
+   "row": 7,
+   "frames": 4,
+   "fps": 6
+  }
+ },
+ "characters": [
+  {
+   "id": "ink",
+   "name": "Ink",
+   "species": "cat"
+  },
+  {
+   "id": "calico",
+   "name": "Mochi",
+   "species": "cat"
+  },
+  {
+   "id": "shiba",
+   "name": "Kinako",
+   "species": "dog"
+  },
+  {
+   "id": "fox",
+   "name": "Maple",
+   "species": "fox"
+  },
+  {
+   "id": "redpanda",
+   "name": "Momiji",
+   "species": "red panda"
+  },
+  {
+   "id": "bunny",
+   "name": "Usagi",
+   "species": "bunny"
+  },
+  {
+   "id": "sheep",
+   "name": "Cotton",
+   "species": "sheep"
+  },
+  {
+   "id": "penguin",
+   "name": "Pip",
+   "species": "penguin"
+  },
+  {
+   "id": "duck",
+   "name": "Yuzu",
+   "species": "duck"
+  },
+  {
+   "id": "owl",
+   "name": "Hoot",
+   "species": "owl"
+  },
+  {
+   "id": "raven",
+   "name": "Quill",
+   "species": "raven"
+  },
+  {
+   "id": "frog",
+   "name": "Ame",
+   "species": "frog"
+  },
+  {
+   "id": "axolotl",
+   "name": "Lotl",
+   "species": "axolotl"
+  },
+  {
+   "id": "slime",
+   "name": "Jelly",
+   "species": "slime"
+  },
+  {
+   "id": "robot",
+   "name": "Bit",
+   "species": "robot"
+  }
+ ]
+}

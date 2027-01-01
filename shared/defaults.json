@@ -1,0 +1,179 @@
+{
+  "general": {
+    "onboarded": false,
+    "launchAtStartup": false,
+    "autoHideTaskbar": false,
+    "hour24": true,
+    "reducedMotion": false
+  },
+  "theme": "violet-hour",
+  "appearance": {
+    "accent": null,
+    "radius": null,
+    "display": null,
+    "clock": null,
+    "scale": 1
+  },
+  "material": {
+    "kind": null,
+    "opacity": null,
+    "blur": null,
+    "saturation": null,
+    "brightness": null,
+    "border": null,
+    "shadow": null
+  },
+  "wallpaper": {
+    "engine": "aura",
+    "id": null,
+    "fit": "fill",
+    "focusX": 0.5,
+    "focusY": 0.5,
+    "zoom": 1,
+    "external": null
+  },
+  "desktop": {
+    "enabled": true,
+    "snap": 8,
+    "allowOverlap": false,
+    "effects": true,
+    "effectsDensity": 0.5
+  },
+  "weather": {
+    "place": null,
+    "lat": null,
+    "lon": null,
+    "fahrenheit": false
+  },
+  "notch": {
+    "enabled": true,
+    "monitor": "primary",
+    "position": 0.5,
+    "width": 460,
+    "height": 66,
+    "idle": "line",
+    "trigger": 6,
+    "collapseDelay": 450,
+    "animation": "spring",
+    "opacity": 1,
+    "autoHide": false,
+    "showMusic": true,
+    "showFocus": true,
+    "showClock": true,
+    "showLyrics": true,
+    "showDiscord": true
+  },
+  "dock": {
+    "enabled": true,
+    "monitor": "primary",
+    "edge": "bottom",
+    "layer": "top",
+    "iconSize": 46,
+    "gap": 8,
+    "padding": 9,
+    "margin": 10,
+    "magnify": 1.4,
+    "opacity": null,
+    "blur": null,
+    "autoHide": false,
+    "speed": 1,
+    "showRunning": true,
+    "showClock": false,
+    "items": null
+  },
+  "companion": {
+    "enabled": true,
+    "monitor": "primary",
+    "character": null,
+    "size": 3,
+    "layer": "top",
+    "wander": true,
+    "followCursor": false,
+    "frequency": 0.5,
+    "speech": true,
+    "name": "",
+    "pos": null
+  },
+  "music": {
+    "source": "auto",
+    "lyrics": false,
+    "offset": 0,
+    "announce": false
+  },
+  "notifications": {
+    "enabled": false,
+    "place": "corner",
+    "corner": "top-right",
+    "monitor": "primary",
+    "seconds": 6,
+    "preview": true,
+    "sound": "soft",
+    "quietFocus": true,
+    "keepDays": 7
+  },
+  "discord": {
+    "enabled": false,
+    "clientId": ""
+  },
+  "focus": {
+    "work": 25,
+    "short": 5,
+    "long": 15,
+    "custom": 45
+  },
+  "gaming": {
+    "auto": true,
+    "notch": "compact",
+    "opacity": 0.7,
+    "hideDock": true,
+    "hideCompanion": true,
+    "notifications": "hide",
+    "call": true
+  },
+  "performance": {
+    "pauseWhenCovered": true,
+    "effectsFps": 30,
+    "power": "off"
+  },
+  "hotkeys": {
+    "search": "Win+Alt+S",
+    "clipboard": "Win+Alt+V",
+    "boards": "",
+    "canvas": "",
+    "images": "",
+    "planner": "",
+    "quick": "Win+Alt+Q",
+    "storage": "",
+    "apps": "",
+    "record": "",
+    "block": ""
+  },
+  "clipboard": {
+    "enabled": false,
+    "paused": false,
+    "images": true,
+    "keep": false,
+    "ignore": []
+  },
+  "files": {
+    "enabled": false,
+    "system": false,
+    "skip": []
+  },
+  "recording": {
+    "folder": null,
+    "fps": 60,
+    "quality": "good",
+    "cursor": true,
+    "sound": true,
+    "mic": false
+  },
+  "blocking": {
+    "enabled": false,
+    "now": false,
+    "focus": true,
+    "sites": [],
+    "schedule": []
+  },
+  "monitors": {}
+}

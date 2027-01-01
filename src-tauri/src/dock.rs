@@ -1,0 +1,400 @@
+//! Pinned items, running applications, icons and launching.
+
+use crate::monitors::{hash, unwide, wide};
+use crate::shell::{bring_to_front, class_of, cloaked, top_windows};
+use crate::store::{err, Res, Store};
+use crate::wallpaper::Com;
+use parking_lot::Mutex;
+use serde::Serialize;
+use serde_json::{json, Value};
+use std::path::Path;
+use tauri::{AppHandle, Emitter, Manager, State};
+use windows::core::{Interface, GUID, PCWSTR, PWSTR};
+use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
+use windows::Win32::System::Com::*;
+use windows::Win32::System::Threading::*;
+use windows::Win32::UI::Shell::PropertiesSystem::*;
+use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+
+#[derive(Serialize, Clone, PartialEq, Debug)]
+pub struct Window {
+    pub hwnd: isize,
+    pub title: String,
+}
+
+#[derive(Serialize, Clone, PartialEq, Debug)]
+pub struct Running {
+    /// App user model id when the window has one, otherwise the executable path in lower case.
+    pub key: String,
+    pub name: String,
+    pub exe: String,
+    pub aumid: Option<String>,
+    pub windows: Vec<Window>,
+    pub active: bool,
+}
+
+static RUNNING: Mutex<Vec<Running>> = Mutex::new(vec![]);
+
+pub fn is_known_window(hwnd: HWND) -> bool {
+    RUNNING.lock().iter().any(|r| r.windows.iter().any(|w| w.hwnd == hwnd.0 as isize))
+}
+
+unsafe fn prop_string(store: &IPropertyStore, key: &PROPERTYKEY) -> Option<String> {
+    let v = store.GetValue(key).ok()?;
+    let s = v.to_string();
+    (!s.is_empty()).then_some(s)
+}
+
+pub unsafe fn exe_of(pid: u32) -> Option<String> {
+    let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+    let mut buf = [0u16; 1024];
+    let mut n = buf.len() as u32;
+    let ok = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut n).is_ok();
+    let _ = CloseHandle(h);
+    ok.then(|| String::from_utf16_lossy(&buf[..n as usize]))
+}
+
+/// The product name from version info would need another API; the file name reads well enough as a fallback.
+pub fn stem(path: &str) -> String {
+    let s = Path::new(path).file_stem().and_then(|s| s.to_str()).unwrap_or(path);
+    let mut c = s.chars();
+    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+}
+
+fn list_running() -> Vec<Running> {
+    let mut out: Vec<Running> = vec![];
+    let me = std::process::id();
+    unsafe {
+        let fg = GetForegroundWindow();
+        for h in top_windows() {
+            if !IsWindowVisible(h).as_bool() || cloaked(h) {
+                continue;
+            }
+            let ex = GetWindowLongPtrW(h, GWL_EXSTYLE) as u32;
+            let owned = GetWindow(h, GW_OWNER).is_ok_and(|o| !o.is_invalid());
+            if ex & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) != 0 || (owned && ex & WS_EX_APPWINDOW.0 == 0) {
+                continue;
+            }
+            let mut t = [0u16; 256];
+            if GetWindowTextW(h, &mut t) == 0 || class_of(h) == "Progman" {
+                continue;
+            }
+            let mut pid = 0;
+            GetWindowThreadProcessId(h, Some(&mut pid));
+            if pid == me {
+                continue;
+            }
+            let Some(exe) = exe_of(pid) else { continue };
+            let aumid = SHGetPropertyStoreForWindow::<IPropertyStore>(h)
+                .ok()
+                .and_then(|s| prop_string(&s, &PKEY_AppUserModel_ID));
+            let key = aumid.clone().unwrap_or_else(|| exe.to_lowercase());
+            let window = Window { hwnd: h.0 as isize, title: unwide(&t) };
+            let active = h == fg;
+            match out.iter_mut().find(|r| r.key == key) {
+                Some(r) => {
+                    r.windows.push(window);
+                    r.active |= active;
+                }
+                None => {
+                    // Store apps all run inside one host executable, so its name would be useless.
+                    let hosted = exe.to_lowercase().ends_with("applicationframehost.exe");
+                    let name = if hosted { window.title.clone() } else { stem(&exe) };
+                    out.push(Running { key, name, exe, aumid, windows: vec![window], active })
+                }
+            }
+        }
+    }
+    // Window order changes with focus; a stable order stops dock icons jumping around.
+    out.sort_by(|a, b| a.key.cmp(&b.key));
+    for r in &mut out {
+        r.windows.sort_by_key(|w| w.hwnd);
+    }
+    out
+}
+
+pub fn scan(app: &AppHandle) {
+    let next = list_running();
+    let mut cur = RUNNING.lock();
+    if *cur != next {
+        *cur = next.clone();
+        drop(cur);
+        let _ = app.emit("dock:running", next);
+    }
+}
+
+#[tauri::command]
+pub fn dock_running() -> Vec<Running> {
+    RUNNING.lock().clone()
+}
+
+/// Resolves what a pinned item runs, so its running windows can be matched to it.
+fn identify(target: &str) -> (Option<String>, Option<String>) {
+    let _com = Com::new();
+    unsafe {
+        if target.to_lowercase().ends_with(".lnk") {
+            let r = (|| -> windows::core::Result<_> {
+                let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+                let p = wide(target);
+                link.cast::<IPersistFile>()?.Load(PCWSTR(p.as_ptr()), STGM_READ)?;
+                let mut b = [0u16; 1024];
+                let _ = link.GetPath(&mut b, std::ptr::null_mut(), 0);
+                let exe = Some(unwide(&b)).filter(|s| !s.is_empty());
+                let id = prop_string(&link.cast::<IPropertyStore>()?, &PKEY_AppUserModel_ID);
+                Ok((exe, id))
+            })();
+            return r.unwrap_or((None, None));
+        }
+        if let Some(id) = target.strip_prefix(r"shell:AppsFolder\") {
+            // System.Link.TargetParsingPath
+            let key = PROPERTYKEY { fmtid: GUID::from_u128(0xb9b4b3fc_2b51_4a42_b5d8_324146afcf25), pid: 2 };
+            let p = wide(target);
+            let exe = SHCreateItemFromParsingName::<_, _, IShellItem2>(PCWSTR(p.as_ptr()), None)
+                .and_then(|i| i.GetString(&key))
+                .ok()
+                .and_then(|s| {
+                    let r = s.to_string().ok();
+                    CoTaskMemFree(Some(s.0 as *const _));
+                    r
+                });
+            return (exe.filter(|s| !s.is_empty()), Some(id.into()));
+        }
+    }
+    (target.to_lowercase().ends_with(".exe").then(|| target.to_string()), None)
+}
+
+pub fn item(kind: &str, title: &str, target: &str) -> Value {
+    let (exe, aumid) = if matches!(kind, "app" | "path") { identify(target) } else { (None, None) };
+    json!({ "id": hash(target), "kind": kind, "title": title, "target": target, "exe": exe, "aumid": aumid })
+}
+
+fn tool(id: &str) -> Option<Value> {
+    crate::tools::TOOLS.iter().find(|t| t.id == id).map(|t| item("aura", t.title, t.id))
+}
+
+/// First-run dock: whatever the user already pinned to the Windows taskbar.
+pub fn seed(store: &Store) -> Res<()> {
+    if store.get("/dock/items").is_array() {
+        return Ok(());
+    }
+    let mut items = vec![];
+    if let Ok(a) = std::env::var("APPDATA") {
+        let dir = Path::new(&a).join(r"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
+        let mut links: Vec<_> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).collect();
+        links.sort();
+        for p in links.iter().filter(|p| p.extension().is_some_and(|e| e == "lnk")) {
+            items.push(item("app", &stem(&p.to_string_lossy()), &p.to_string_lossy()));
+        }
+    }
+    if !items.iter().any(|i| i["title"] == "File Explorer") {
+        items.insert(0, item("app", "File Explorer", r"shell:AppsFolder\Microsoft.Windows.Explorer"));
+    }
+    items.push(json!({"id": "sep", "kind": "separator", "title": "", "target": ""}));
+    items.push(item("shell", "Windows Settings", "ms-settings:"));
+    for id in ["search", "boards", "canvas"] {
+        items.extend(tool(id));
+    }
+    items.push(item("aura", "AURA Settings", "settings"));
+    items.push(item("shell", "Recycle Bin", "shell:RecycleBinFolder"));
+    store.patch(&json!({"dock": {"items": items}})).map(|_| ())
+}
+
+fn open(target: &str) -> Res<()> {
+    let t = wide(target);
+    let op = wide("open");
+    let r = unsafe {
+        ShellExecuteW(None, PCWSTR(op.as_ptr()), PCWSTR(t.as_ptr()), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL)
+    };
+    if r.0 as usize > 32 {
+        Ok(())
+    } else {
+        Err("Windows could not open that item. It may have been moved or uninstalled.".into())
+    }
+}
+
+/// Opens an installed app by its Windows app id.
+pub fn open_app(aumid: &str) -> Res<()> {
+    open_uri(&format!(r"shell:AppsFolder\{aumid}"))
+}
+
+pub fn open_uri(uri: &str) -> Res<()> {
+    let _com = Com::new();
+    open(uri)
+}
+
+/// Launches by id, so a page can only start something the user pinned.
+#[tauri::command(async)]
+pub fn dock_launch(app: AppHandle, store: State<Store>, id: String) -> Res<()> {
+    let items = store.get("/dock/items");
+    let it = items.as_array().and_then(|a| a.iter().find(|i| i["id"] == id.as_str())).ok_or("not pinned")?;
+    let target = it["target"].as_str().ok_or("no target")?;
+    if it["kind"] == "aura" {
+        return if target == "settings" { crate::open_settings(&app, None) } else { crate::tools::open(&app, target, None) };
+    }
+    let _com = Com::new();
+    open(target)
+}
+
+/// Opens another copy of something that is running but not pinned.
+#[tauri::command(async)]
+pub fn dock_launch_running(key: String) -> Res<()> {
+    let r = RUNNING.lock().iter().find(|r| r.key == key).cloned().ok_or("not running")?;
+    let _com = Com::new();
+    match r.aumid {
+        Some(id) => open(&format!(r"shell:AppsFolder\{id}")).or_else(|_| open(&r.exe)),
+        None => open(&r.exe),
+    }
+}
+
+/// Focus a window, or minimise it when it is already in front, like the Windows taskbar.
+#[tauri::command(async)]
+pub fn window_activate(hwnd: isize) -> Res<()> {
+    let h = HWND(hwnd as *mut _);
+    if !is_known_window(h) {
+        return Err("That window has closed.".into());
+    }
+    unsafe {
+        if GetForegroundWindow() == h && !IsIconic(h).as_bool() {
+            let _ = ShowWindowAsync(h, SW_MINIMIZE);
+        } else {
+            bring_to_front(h);
+        }
+    }
+    Ok(())
+}
+
+/// Asks a window to close, so programs can still prompt to save.
+#[tauri::command(async)]
+pub fn window_close(hwnd: isize) -> Res<()> {
+    let h = HWND(hwnd as *mut _);
+    if !is_known_window(h) {
+        return Err("That window has closed.".into());
+    }
+    unsafe { PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0)).map_err(err) }
+}
+
+/// Pins a file, folder, shortcut or installed app.
+#[tauri::command(async)]
+pub fn dock_pin(app: AppHandle, store: State<Store>, target: String, title: String) -> Res<()> {
+    let is_app = target.starts_with(r"shell:AppsFolder\");
+    let own = tool(&target);
+    if own.is_none() && !is_app && !Path::new(&target).exists() {
+        return Err("That file does not exist.".into());
+    }
+    let title = if title.is_empty() { stem(&target) } else { title };
+    let new = own.unwrap_or_else(|| item(if is_app { "app" } else { "path" }, &title, &target));
+    let mut items = store.get("/dock/items").as_array().cloned().unwrap_or_default();
+    if items.iter().any(|i| i["id"] == new["id"]) {
+        return Ok(());
+    }
+    // Keep system items after the separator.
+    let at = items.iter().position(|i| i["kind"] == "separator").unwrap_or(items.len());
+    items.insert(at, new);
+    let before = store.settings();
+    let after = store.patch(&json!({"dock": {"items": items}}))?;
+    crate::settings_changed(&app, &before, &after)
+}
+
+#[derive(Serialize)]
+pub struct InstalledApp {
+    pub title: String,
+    pub target: String,
+}
+
+/// Everything in the Windows "All apps" list.
+#[tauri::command(async)]
+pub fn apps_list() -> Res<Vec<InstalledApp>> {
+    let _com = Com::new();
+    let mut out = vec![];
+    unsafe {
+        let name = |i: &IShellItem, k| {
+            i.GetDisplayName(k).ok().and_then(|p| {
+                let s = p.to_string().ok();
+                CoTaskMemFree(Some(p.0 as *const _));
+                s
+            })
+        };
+        let root = wide("shell:AppsFolder");
+        let folder: IShellItem = SHCreateItemFromParsingName(PCWSTR(root.as_ptr()), None).map_err(err)?;
+        let items: IEnumShellItems = folder.BindToHandler(None, &BHID_EnumItems).map_err(err)?;
+        loop {
+            let mut slot = [None];
+            let mut n = 0;
+            if items.Next(&mut slot, Some(&mut n)).is_err() || n == 0 {
+                break;
+            }
+            if let Some(i) = &slot[0] {
+                if let (Some(title), Some(id)) = (name(i, SIGDN_NORMALDISPLAY), name(i, SIGDN_PARENTRELATIVEPARSING)) {
+                    out.push(InstalledApp { title, target: format!(r"shell:AppsFolder\{id}") });
+                }
+            }
+        }
+    }
+    out.sort_by_key(|a| a.title.to_lowercase());
+    Ok(out)
+}
+
+/// Extracts an item's icon to a PNG and returns its path. Cached by target and modification time.
+#[tauri::command(async)]
+pub fn icon_for(app: AppHandle, target: String) -> Res<String> {
+    let dir = app.path().app_local_data_dir().map_err(err)?.join("icons");
+    std::fs::create_dir_all(&dir).map_err(err)?;
+    let stamp = std::fs::metadata(&target).and_then(|m| m.modified()).ok();
+    let out = dir.join(format!("{}.png", hash(&format!("{target}{stamp:?}"))));
+    if !out.exists() {
+        let _com = Com::new();
+        // A protocol such as ms-settings: has no shell item, so use the app that owns it.
+        let name = match target.as_str() {
+            "ms-settings:" => r"shell:AppsFolder\windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel",
+            t => t,
+        };
+        unsafe { extract_icon(name, 128, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK) }?.save(&out).map_err(err)?;
+    }
+    Ok(out.to_string_lossy().into())
+}
+
+pub unsafe fn extract_icon(target: &str, size: i32, how: SIIGBF) -> Res<image::RgbaImage> {
+    let t = wide(target);
+    let f: IShellItemImageFactory = SHCreateItemFromParsingName(PCWSTR(t.as_ptr()), None).map_err(err)?;
+    let bmp = f.GetImage(SIZE { cx: size, cy: size }, how).map_err(err)?;
+    let mut info = BITMAP::default();
+    GetObjectW(bmp.into(), size_of::<BITMAP>() as i32, Some(&mut info as *mut _ as *mut _));
+    let (w, h) = (info.bmWidth, info.bmHeight.abs());
+    let mut bi = BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: w,
+            biHeight: -h,
+            biPlanes: 1,
+            biBitCount: 32,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let mut px = vec![0u8; (w * h * 4) as usize];
+    let dc = CreateCompatibleDC(None);
+    let lines = GetDIBits(dc, bmp, 0, h as u32, Some(px.as_mut_ptr() as *mut _), &mut bi, DIB_RGB_COLORS);
+    let _ = DeleteDC(dc);
+    let _ = DeleteObject(bmp.into());
+    if lines == 0 {
+        return Err("could not read the icon".into());
+    }
+    // Shell bitmaps are premultiplied BGRA. Old icons have no alpha at all.
+    let opaque = px.chunks_exact(4).all(|p| p[3] == 0);
+    for p in px.chunks_exact_mut(4) {
+        p.swap(0, 2);
+        if opaque {
+            p[3] = 255;
+        } else if p[3] > 0 {
+            let a = p[3] as u32;
+            for c in &mut p[..3] {
+                *c = (*c as u32 * 255 / a).min(255) as u8;
+            }
+        }
+    }
+    image::RgbaImage::from_raw(w as u32, h as u32, px).ok_or("bad icon size".into())
+}
+

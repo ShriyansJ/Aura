@@ -1,0 +1,403 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowSquareOut, GearSix, PencilSimple, PushPin, PushPinSlash, X } from '@phosphor-icons/react';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
+import { call, fileUrl, report, run } from '../lib/bridge';
+import { moduleFor, patch, remote, shell, useMonitor, useSettings } from '../lib/store';
+import { clock, useNow } from '../lib/time';
+import { Tile } from '../apps/tools';
+import { Glass, type Anchor } from '../theme/Glass';
+import { useLook } from '../theme/useLook';
+import { useRegion, type Rect } from '../ui/region';
+
+interface Item {
+  id: string;
+  kind: 'app' | 'path' | 'shell' | 'aura' | 'separator';
+  title: string;
+  target: string;
+  exe?: string | null;
+  aumid?: string | null;
+}
+interface Running {
+  key: string;
+  name: string;
+  exe: string;
+  aumid: string | null;
+  windows: { hwnd: number; title: string }[];
+  active: boolean;
+}
+const running = remote<Running[]>([], () => call('dock_running'), 'dock:running');
+
+const icons = new Map<string, Promise<string>>();
+function useIcon(target: string) {
+  const [src, set] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    if (!icons.has(target)) icons.set(target, call<string>('icon_for', { target }).then(fileUrl));
+    icons.get(target)!.then((u) => live && set(u), () => icons.delete(target));
+    return () => void (live = false);
+  }, [target]);
+  return src;
+}
+
+const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+function matches(i: Item, r: Running) {
+  if (i.aumid && r.aumid && i.aumid.toLowerCase() === r.aumid.toLowerCase()) return true;
+  if (i.exe && i.exe.toLowerCase() === r.exe.toLowerCase()) return true;
+  // Updaters such as Discord's launch through a helper, so fall back to the program's own name.
+  return i.kind === 'app' && plain(i.title) === plain(r.exe.split('\\').pop()!.replace(/\.exe$/i, ''));
+}
+
+interface Entry {
+  id: string;
+  title: string;
+  target: string;
+  item?: Item;
+  run?: Running;
+}
+const AURA = (
+  <svg viewBox="0 0 64 64" className="size-full" aria-hidden>
+    <defs><linearGradient id="au" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3a2460" /><stop offset="1" stopColor="#f09a90" /></linearGradient></defs>
+    <rect x="4" y="4" width="56" height="56" rx="15" fill="url(#au)" /><circle cx="32" cy="29" r="11" fill="#ffe9d6" /><path d="M4 41q13-8 28 0t28-4v8a15 15 0 0 1-15 15H19A15 15 0 0 1 4 45Z" fill="#1c1133" />
+  </svg>
+);
+
+export default function Dock() {
+  const look = useLook();
+  const s = useSettings();
+  const m = useMonitor();
+  const cfg = moduleFor(s, 'dock', m.key);
+  const sh = shell.use();
+  const live = running.use();
+  const now = useNow('minute');
+  const vertical = cfg.edge === 'left' || cfg.edge === 'right';
+  const gaming = s.gaming.auto && s.gaming.hideDock && sh.fullscreen === m.id;
+
+  const items: Item[] = cfg.items ?? [];
+  const entries = useMemo(() => {
+    const used = new Set<string>();
+    const pinned = items.map<Entry>((item) => {
+      const r = item.kind === 'app' || item.kind === 'path' ? live.find((r) => !used.has(r.key) && matches(item, r)) : undefined;
+      if (r) used.add(r.key);
+      return { id: item.id, title: item.title, target: item.target, item, run: r };
+    });
+    const loose = cfg.showRunning ? live.filter((r) => !used.has(r.key)).map<Entry>((r) => ({ id: `run:${r.key}`, title: r.name, target: r.aumid && /!/.test(r.aumid) ? `shell:AppsFolder\\${r.aumid}` : r.exe, run: r })) : [];
+    // Running programs that are not pinned go before the separator.
+    const cut = pinned.findIndex((e) => e.item?.kind === 'separator');
+    return cut < 0 ? [...pinned, ...loose] : [...pinned.slice(0, cut), ...loose, ...pinned.slice(cut)];
+  }, [items, live, cfg.showRunning]);
+
+  // Magnification. The loop only runs while sizes are changing.
+  const list = useRef<HTMLDivElement>(null);
+  const pointer = useRef<number | null>(null);
+  const frame = useRef(0);
+  const sizes = useRef(new Map<string, number>());
+  const animate = () => {
+    // One loop at a time. Restarting it on every pointer move would lose the time between frames.
+    if (frame.current) return;
+    let prev = 0;
+    const step = (t: number) => {
+      frame.current = 0;
+      const dt = prev ? Math.max(0, Math.min(40, t - prev)) : 8;
+      prev = t;
+      const els = [...(list.current?.querySelectorAll<HTMLElement>('[data-icon]') ?? [])];
+      // Measure centres as if nothing were magnified, so the wave does not chase itself.
+      const pitch = cfg.iconSize + cfg.gap;
+      const box = list.current?.getBoundingClientRect();
+      if (!box) return;
+      const mid = vertical ? box.top + box.height / 2 : box.left + box.width / 2;
+      const order = [...list.current!.children] as HTMLElement[];
+      const width = (e: HTMLElement) => (e.dataset.icon ? pitch : 13 + cfg.gap);
+      let edge = mid - order.reduce((a, e) => a + width(e), 0) / 2;
+      const centre = new Map<HTMLElement, number>();
+      for (const e of order) {
+        centre.set(e, edge + width(e) / 2);
+        edge += width(e);
+      }
+      let busy = false;
+      for (const e of els) {
+        const d = pointer.current === null ? Infinity : Math.abs(pointer.current - centre.get(e)!);
+        const reach = pitch * 2.4;
+        const want = d < reach ? 1 + (cfg.magnify - 1) * Math.cos(((d / reach) * Math.PI) / 2) ** 2 : 1;
+        const id = e.dataset.icon!;
+        const cur = sizes.current.get(id) ?? 1;
+        const next = cur + (want - cur) * (1 - Math.exp(-dt / (55 / cfg.speed)));
+        const done = Math.abs(want - next) < 0.002;
+        sizes.current.set(id, done ? want : next);
+        e.style.setProperty('--k', String(done ? want : next));
+        busy ||= !done;
+      }
+      if (busy) frame.current = requestAnimationFrame(step);
+      // Only now is it safe to give back the room the enlarged icons used.
+      else if (pointer.current === null) setHover(false);
+    };
+    frame.current = requestAnimationFrame(step);
+  };
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+  const [hover, setHover] = useState(false);
+  const [menu, setMenu] = useState<{ e: Entry; at: number } | null>(null);
+  const [away, setAway] = useState(false);
+  const hide = cfg.autoHide && !menu;
+  useEffect(() => {
+    if (!hide) return setAway(false);
+    if (hover) return setAway(false);
+    const t = setTimeout(() => setAway(true), 700);
+    return () => clearTimeout(t);
+  }, [hide, hover]);
+
+  // Drag to reorder.
+  const [drag, setDrag] = useState<{ id: string; from: number; d: number; moved: boolean } | null>(null);
+  const drop = () => {
+    if (drag?.moved) {
+      const steps = Math.round(drag.d / (cfg.iconSize + cfg.gap));
+      const i = items.findIndex((x) => x.id === drag.id);
+      const to = Math.max(0, Math.min(items.length - 1, i + steps));
+      if (i >= 0 && to !== i) {
+        const next = items.toSpliced(i, 1).toSpliced(to, 0, items[i]);
+        patch({ dock: { items: next } });
+      }
+    }
+    setDrag(null);
+  };
+
+  const [dropping, setDropping] = useState(false);
+  useEffect(() => {
+    const off = getCurrentWebview().onDragDropEvent(({ payload: p }) => {
+      setDropping(p.type === 'enter' || p.type === 'over');
+      if (p.type === 'drop') for (const target of p.paths) call('dock_pin', { target, title: '' }).catch(report);
+    });
+    return () => void off.then((f) => f());
+  }, []);
+
+  // Input region. At rest it is the dock itself; hovering adds room for enlarged icons and the label.
+  const [rest, setRest] = useState<Rect | null>(null);
+  const thick = cfg.iconSize + cfg.padding * 2;
+  const long = entries.reduce((a, e) => a + (e.item?.kind === 'separator' ? 13 : cfg.iconSize) + cfg.gap, -cfg.gap) + cfg.padding * 2 + 8 + (cfg.showClock ? 74 : 0);
+  useLayoutEffect(() => {
+    const [W, H] = [innerWidth, innerHeight];
+    const p = 12;
+    const g = cfg.margin;
+    setRest(
+      {
+        bottom: [W / 2 - long / 2 - p, H - g - thick - p, long + p * 2, thick + g + p] as Rect,
+        top: [W / 2 - long / 2 - p, 0, long + p * 2, thick + g + p] as Rect,
+        left: [0, H / 2 - long / 2 - p, thick + g + p, long + p * 2] as Rect,
+        right: [W - g - thick - p, H / 2 - long / 2 - p, thick + g + p, long + p * 2] as Rect,
+      }[cfg.edge as string] ?? null,
+    );
+  }, [long, thick, cfg.edge, cfg.margin, m]);
+  const region = useMemo((): Rect[] | null => {
+    if (gaming || !rest) return [];
+    if (menu) return null;
+    const [x, y, w, h] = rest;
+    if (away) return [{ bottom: [x, y + h - 3, w, 3], top: [x, 0, w, 3], left: [0, y, 3, h], right: [x + w - 3, y, 3, h] }[cfg.edge as string] as Rect];
+    if (!hover) return [rest];
+    const up = cfg.iconSize * (cfg.magnify - 1) + 44;
+    const side = cfg.iconSize * (cfg.magnify - 1) * 2 + 60;
+    return [{ bottom: [x - side, y - up, w + side * 2, h + up], top: [x - side, y, w + side * 2, h + up], left: [x, y - side, w + up + 160, h + side * 2], right: [x - up - 160, y - side, w + up + 160, h + side * 2] }[cfg.edge as string] as Rect];
+  }, [gaming, rest, menu, away, hover, cfg]);
+  useRegion(region);
+
+  // Where the panel is on the monitor, for its backdrop.
+  const [wx, wy, ww, wh] = m.work.map((v) => v / m.scale);
+  const [mx, my, mw, mh] = [m.x, m.y, m.w, m.h].map((v) => v / m.scale);
+  const at: Anchor = {
+    bottom: { cx: wx - mx + ww / 2, bottom: my + mh - (wy + wh) + cfg.margin },
+    top: { cx: wx - mx + ww / 2, top: wy - my + cfg.margin },
+    left: { left: wx - mx + cfg.margin, cy: wy - my + wh / 2 },
+    right: { right: mx + mw - (wx + ww) + cfg.margin, cy: wy - my + wh / 2 },
+  }[cfg.edge as string]!;
+  const along = long + cfg.iconSize * (cfg.magnify - 1) * 4 + 80;
+
+  const click = (e: Entry) => {
+    if (drag?.moved) return;
+    const w = e.run?.windows;
+    if (w?.length === 1) run('window_activate', { hwnd: w[0].hwnd });
+    else if (w?.length) setMenu({ e, at: pointer.current ?? 0 });
+    else if (e.item) {
+      setBounce(e.id);
+      run('dock_launch', { id: e.item.id });
+    }
+  };
+  const [bounce, setBounce] = useState<string | null>(null);
+  useEffect(() => {
+    if (!bounce) return;
+    const t = setTimeout(() => setBounce(null), 900);
+    return () => clearTimeout(t);
+  }, [bounce]);
+
+  if (gaming) return null;
+  const t = clock(now, s.general.hour24);
+  const slide = { bottom: 'translateY(130%)', top: 'translateY(-130%)', left: 'translateX(-130%)', right: 'translateX(130%)' }[cfg.edge as string];
+  const place = { bottom: 'items-end justify-center', top: 'items-start justify-center', left: 'items-center justify-start', right: 'items-center justify-end' }[cfg.edge as string];
+  const style = look.theme.dock;
+  const radius = style === 'slab' ? Math.min(look.radius, 12) : thick / (style === 'split' ? 2 : 2.6);
+
+  const depth = (e: React.MouseEvent) => ({ bottom: innerHeight - e.clientY, top: e.clientY, left: e.clientX, right: innerWidth - e.clientX })[cfg.edge as string]!;
+  /** The gap between the dock and the screen edge belongs to the dock, so a pointer thrown at the edge still lands on it. */
+  const within = (e: React.MouseEvent) => {
+    const r = list.current?.getBoundingClientRect();
+    if (!r) return false;
+    const p = vertical ? e.clientY : e.clientX;
+    const icon = !!(e.target as HTMLElement).closest('[data-icon]');
+    return p >= (vertical ? r.top : r.left) - 4 && p <= (vertical ? r.bottom : r.right) + 4 && (icon || depth(e) <= cfg.margin + thick);
+  };
+  const track = (e: React.PointerEvent) => {
+    if (away) return void (depth(e) < 6 && setHover(true));
+    if (!within(e)) return pointer.current !== null ? out() : undefined;
+    pointer.current = vertical ? e.clientY : e.clientX;
+    if (!hover) setHover(true);
+    if (!menu && cfg.magnify > 1) animate();
+  };
+  const out = () => {
+    pointer.current = null;
+    animate();
+  };
+  /** A click in that gap goes to the icon it lines up with. */
+  const edgeClick = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('button') || menu || !within(e)) return;
+    const p = vertical ? e.clientY : e.clientX;
+    const hit = [...(list.current?.querySelectorAll<HTMLElement>('[data-icon]') ?? [])].find((i) => {
+      const r = i.getBoundingClientRect();
+      return p >= (vertical ? r.top : r.left) && p <= (vertical ? r.bottom : r.right);
+    });
+    hit?.click();
+  };
+
+  return (
+    // While away, only the strip along the edge receives the pointer, and the panel is no longer under it.
+    <div className={`flex h-full ${place}`} style={{ padding: cfg.margin }} onPointerMove={track} onPointerLeave={out} onClick={edgeClick} onPointerDown={() => menu && setMenu(null)}>
+      <Glass
+        at={at}
+        w={vertical ? thick : along}
+        h={vertical ? along : thick}
+        flat={style === 'split'}
+        className={`transition-[transform,opacity] duration-500 ease-out ${style === 'split' ? 'dock-split' : ''} ${dropping ? 'ring-2 ring-accent' : ''}`}
+        style={{ borderRadius: radius, transform: away ? slide : undefined, opacity: away ? 0 : 1, ...(cfg.opacity !== null && { '--g-opacity': cfg.opacity }), ...(cfg.blur !== null && { '--g-blur': `${cfg.blur}px` }) } as any}
+      >
+        <div>
+          <div
+            ref={list}
+            className={`flex ${vertical ? `flex-col ${cfg.edge === 'left' ? 'items-start' : 'items-end'}` : cfg.edge === 'top' ? 'items-start' : 'items-end'}`}
+            style={{ gap: cfg.gap, padding: cfg.padding, [vertical ? 'width' : 'height']: thick, [vertical ? 'paddingBlock' : 'paddingInline']: cfg.padding + 4, minWidth: vertical ? undefined : thick }}
+          >
+            {entries.map((e) =>
+              e.item?.kind === 'separator' ? (
+                <div key={e.id} className={`flex-none self-center bg-line ${vertical ? 'mx-auto my-1.5 h-px' : 'mx-1.5 w-px'}`} style={{ [vertical ? 'width' : 'height']: cfg.iconSize * 0.66 }} />
+              ) : (
+                <IconButton
+                  key={e.id}
+                  e={e}
+                  size={cfg.iconSize}
+                  edge={cfg.edge}
+                  slab={style === 'slab'}
+                  label={hover && !menu && !drag?.moved}
+                  bounce={bounce === e.id}
+                  shift={drag?.id === e.id && drag.moved ? drag.d : 0}
+                  onClick={() => click(e)}
+                  onMenu={() => setMenu({ e, at: pointer.current ?? 0 })}
+                  onMiddle={() => (e.item ? run('dock_launch', { id: e.item.id }) : run('dock_launch_running', { key: e.run!.key }))}
+                  onDown={(v) => e.item && setDrag({ id: e.id, from: vertical ? v.clientY : v.clientX, d: 0, moved: false })}
+                  onMove={(v) => {
+                    if (!drag) return;
+                    const d = (vertical ? v.clientY : v.clientX) - drag.from;
+                    if (drag.moved || Math.abs(d) > 7) setDrag({ ...drag, d, moved: true });
+                  }}
+                  onUp={() => setTimeout(drop)}
+                />
+              ),
+            )}
+            {cfg.showClock && <div className="num grid flex-none place-items-center self-center px-1 text-center leading-tight" style={{ width: vertical ? cfg.iconSize : 64 }}>{t.h}:{t.m}</div>}
+          </div>
+        </div>
+      </Glass>
+      {menu && <DockMenu menu={menu} edge={cfg.edge} offset={thick + cfg.margin + 10} items={items} close={() => setMenu(null)} />}
+    </div>
+  );
+}
+
+interface IconProps {
+  e: Entry;
+  size: number;
+  edge: string;
+  slab: boolean;
+  label: boolean;
+  bounce: boolean;
+  shift: number;
+  onClick: () => void;
+  onMenu: () => void;
+  onMiddle: () => void;
+  onDown: (e: React.PointerEvent) => void;
+  onMove: (e: React.PointerEvent) => void;
+  onUp: () => void;
+}
+function IconButton({ e, size, edge, slab, label, bounce, shift, onClick, onMenu, onMiddle, onDown, onMove, onUp }: IconProps) {
+  const src = useIcon(e.item?.kind === 'aura' ? '' : e.target);
+  const vertical = edge === 'left' || edge === 'right';
+  const tip = { bottom: 'bottom-full left-1/2 mb-2 -translate-x-1/2', top: 'top-full left-1/2 mt-2 -translate-x-1/2', left: 'left-full top-1/2 ml-3 -translate-y-1/2', right: 'right-full top-1/2 mr-3 -translate-y-1/2' }[edge];
+  const dot = { bottom: '-bottom-1.25 left-1/2 -translate-x-1/2', top: '-top-1.25 left-1/2 -translate-x-1/2', left: '-left-1.25 top-1/2 -translate-y-1/2', right: '-right-1.25 top-1/2 -translate-y-1/2' }[edge];
+  const n = e.run?.windows.length ?? 0;
+  const wide = e.run?.active ? 14 : n > 1 ? 9 : 4;
+  return (
+    <button
+      data-icon={e.id}
+      aria-label={e.title + (n ? `, ${n} open` : '')}
+      onClick={onClick}
+      onAuxClick={(v) => v.button === 1 && onMiddle()}
+      onContextMenu={onMenu}
+      onPointerDown={(v) => {
+        if (v.button) return;
+        v.currentTarget.setPointerCapture(v.pointerId);
+        onDown(v);
+      }}
+      onPointerMove={onMove}
+      onPointerUp={onUp}
+      className="group relative flex-none touch-none"
+      style={{ width: `calc(${size}px * var(--k, 1))`, height: `calc(${size}px * var(--k, 1))`, translate: shift ? (vertical ? `0 ${shift}px` : `${shift}px 0`) : undefined, zIndex: shift ? 5 : undefined }}
+    >
+      <span className={`block size-full transition-transform duration-150 group-active:scale-90 ${bounce ? 'animate-[hop_.45s_ease-out_2]' : ''}`}>
+        {e.item?.kind === 'aura' ? (e.target === 'settings' ? AURA : <Tile id={e.target} />) : src ? <img src={src} alt="" draggable={false} className="size-full object-contain" /> : <span className="display grid size-full place-items-center rounded-xl bg-fill2 text-lg">{e.title[0]}</span>}
+      </span>
+      {n > 0 && <i className={`absolute block rounded-full transition-all duration-300 ${dot} ${e.run!.active ? 'bg-accent' : 'bg-dim'}`} style={vertical ? { width: slab ? 2 : 4, height: slab ? 20 : wide } : { height: slab ? 2 : 4, width: slab ? 20 : wide }} />}
+      {label && <span className={`pointer-events-none absolute z-20 rounded-lg bg-tint px-2.5 py-1 text-[0.76rem] whitespace-nowrap opacity-0 shadow-lg shadow-black/30 transition-opacity duration-150 group-hover:opacity-100 ${tip}`}>{e.title}</span>}
+    </button>
+  );
+}
+
+function DockMenu({ menu: { e, at }, edge, offset, items, close }: { menu: { e: Entry; at: number }; edge: string; offset: number; items: Item[]; close: () => void }) {
+  const vertical = edge === 'left' || edge === 'right';
+  const W = 236;
+  const pos = vertical ? { top: Math.max(8, Math.min(innerHeight - 260, at - 60)), [edge]: offset } : { left: Math.max(8, Math.min(innerWidth - W - 8, at - W / 2)), [edge]: offset };
+  const act = (f: () => void) => () => {
+    f();
+    close();
+  };
+  const windows = e.run?.windows ?? [];
+  useEffect(() => {
+    const k = (v: KeyboardEvent) => v.key === 'Escape' && close();
+    addEventListener('keydown', k);
+    return () => removeEventListener('keydown', k);
+  }, []);
+  return (
+    <div className="absolute" style={pos as any} onPointerDown={(v) => v.stopPropagation()}>
+      <div className="menu rise max-h-64 overflow-auto rounded-(--radius) bg-tint shadow-xl shadow-black/40" style={{ width: W }}>
+        {windows.map((w) => (
+          <div key={w.hwnd} className="group flex items-center">
+            <button className="min-w-0 flex-1" onClick={act(() => run('window_activate', { hwnd: w.hwnd }))}><span className="truncate">{w.title}</span></button>
+            <button className="!w-8 flex-none justify-center opacity-60 hover:opacity-100" aria-label={`Close ${w.title}`} onClick={act(() => run('window_close', { hwnd: w.hwnd }))}><X size={13} /></button>
+          </div>
+        ))}
+        {windows.length > 0 && <hr className="my-1 border-line" />}
+        {(e.item || e.run) && <button onClick={act(() => (e.item ? run('dock_launch', { id: e.item.id }) : run('dock_launch_running', { key: e.run!.key })))}><ArrowSquareOut size={16} /> {windows.length ? 'New window' : 'Open'}</button>}
+        {e.item ? (
+          <button onClick={act(() => patch({ dock: { items: items.filter((i) => i.id !== e.item!.id) } }))}><PushPinSlash size={16} /> Remove from dock</button>
+        ) : (
+          <button onClick={act(() => run('dock_pin', { target: e.target, title: e.title }))}><PushPin size={16} /> Keep in dock</button>
+        )}
+        <hr className="my-1 border-line" />
+        <button onClick={act(() => run('desktop_edit', { on: true }))}><PencilSimple size={16} /> Edit desktop</button>
+        <button onClick={act(() => run('settings_open', { page: 'dock' }))}><GearSix size={16} /> Dock settings</button>
+      </div>
+    </div>
+  );
+}

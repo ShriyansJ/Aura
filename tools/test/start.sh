@@ -1,0 +1,19 @@
+#!/bin/bash
+# Starts the test build, a silent player and the Discord stand-in on the invisible desktop.
+cd "$(dirname "$0")/../.."; R=$(cygpath -w "$PWD")
+# A new data folder would change the real wallpaper on first start, so set it up first.
+python -c "
+import sqlite3,os
+d=os.path.join(os.environ['LOCALAPPDATA'],'app.aura.desktop.dev'); p=os.path.join(d,'aura.db')
+if not os.path.exists(p):
+    os.makedirs(d,exist_ok=True); c=sqlite3.connect(p); c.execute('CREATE TABLE settings(id INTEGER PRIMARY KEY CHECK(id=1), json TEXT NOT NULL)')
+    c.execute('INSERT INTO settings VALUES(1,?)',('{\"wallpaper\":{\"engine\":\"windows\"},\"general\":{\"onboarded\":true}}',)); c.commit()"
+curl -s -m 1 http://127.0.0.1:9390/ >/dev/null || (nohup node tools/test/discord-mock.mjs >/dev/null 2>&1 &)
+hide() { powershell -NoProfile -ExecutionPolicy Bypass -File tools/test/hidden.ps1 -Command "$1"; }
+[ -n "$AURA_VISIBLE" ] || export AURA_HANDS_OFF=1
+mkdir -p tools/out/files tools/out/temp; export AURA_TEMP_ROOT="$R\\tools\\out\\temp"; export AURA_FILES_ROOT="$R\\tools\\out\\files"
+export AURA_MEDIA_ONLY=player.exe AURA_NOTIFY_ONLY=Aura.Test. AURA_DISCORD_PIPE='\\.\pipe\aura-mock-' AURA_DISCORD_TOKEN_URL=http://127.0.0.1:9390/token
+hide "\"$R\\src-tauri\\target\\debug\\aura.exe\"" &
+P=$(cygpath -w /tmp)\\aura-player; rm -rf /tmp/aura-player; mkdir -p /tmp/aura-player
+(nohup src-tauri/target/debug/examples/player.exe "$P" >/dev/null 2>&1 &)  # No window and no sound. Players on the hidden desktop are not seen by Windows.
+wait

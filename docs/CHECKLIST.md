@@ -1,0 +1,146 @@
+# AURA checklist
+
+Every feature in the brief, with its real state. Updated 1 January 2027.
+
+- **Done**: works, and was exercised in the running app.
+- **Partial**: some of it works. The note says what is missing.
+- **Untested**: written, but not confirmed in real use.
+- **Not built**: nothing exists beyond a label in settings.
+
+Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
+
+## Foundation
+
+| Feature | State | Note |
+|---|---|---|
+| Native app, tray, settings persistence | Done | Tauri 2, Rust, React, SQLite |
+| Start with Windows | Done | Off until you turn it on |
+| Transparent windows, click-through | Done | Hit-tested against Windows itself |
+| Widgets survive Show desktop (Win+D) | Done | |
+| Recovery when Explorer restarts | Partial | Tested by closing the windows and sending Explorer's own message. Explorer itself was not killed |
+| Multiple monitors | Untested | Built with per-display layout, scale and wallpaper. Only one display was available, so only the placement maths was tested |
+| DPI scaling | Untested | Placement is tested from 100% to 300%. The running app was only seen at 100% |
+| Low processor and memory use | Done | See the measurements below |
+| Installer, upgrade in place, uninstaller that restores Windows | Done | Silent runs only, last done with the phase 3 installer, whose scripts have not changed since. The newest one was not installed here, because that could touch the AURA already on this PC. Its program was started on its own and left Windows as it was. The installer's own pages were not clicked through |
+| Updates | Not built | Needs somewhere to publish releases. Run a newer installer over the old one instead |
+| Code signing | Not built | Needs a paid certificate. Windows will warn about an unknown publisher |
+
+## Desktop and widgets
+
+| Feature | State | Note |
+|---|---|---|
+| Move, add, remove with undo, no accidental overlap | Done | |
+| Resize, hide, arrow-key moves | Done | |
+| Positions kept after restart | Done | |
+| Clock in seven styles, moon, tasks, habits, focus, weather, music | Done | Exercised live |
+| Week planner, water, countdown, calendar, notes, system | Done | |
+| Battery | Untested | This PC has none. The widget says so |
+| Photos | Done | Prints or slideshow |
+| Lyrics, messages, notifications and Discord call widgets | Done | See the connections section for what each was tested against |
+| Reminders, clipboard, volume, storage, reading list | Done | |
+| File shelf | Partial | Dropping, opening and missing files are tested with a made-up drop. Dragging a real file in or out with the mouse was not tried |
+
+## Themes, wallpapers, materials
+
+| Feature | State | Note |
+|---|---|---|
+| 18 themes, each with its own scene, colours, type, dock, notch and companion | Done | All 18 inspected |
+| 26 bundled wallpapers | Done | Rendered in Blender for this project |
+| Search, favourites, import, fill, fit, crop | Done | Crop position was not checked by eye |
+| Nine materials with six sliders | Done | |
+| Glass over other apps | Partial | Shows frosted wallpaper, as Windows 11 Mica does, not the app behind |
+| Wallpaper Engine and Lively | Untested | No Wallpaper Engine items are installed here, and Lively is not installed |
+| Video wallpapers drawn by AURA | Not built | |
+
+## Notch, dock, companion
+
+| Feature | State | Note |
+|---|---|---|
+| Notch: line or capsule, hover, music, focus, controls, sizes | Done | |
+| Notch: live lyrics | Done | |
+| Notch: notifications with sender, preview and dismiss | Done | Chosen under Notifications, Show in |
+| Notch: Discord call, who is speaking, mute, deafen, leave | Partial | Works against a stand-in for Discord, not yet a real call |
+| Dock: pins, running apps, menus, reorder, magnify, four edges, auto-hide | Done | |
+| Dock: starting a pinned app, switching to an open one | Done | |
+| Dock: drop a file to pin it | Untested | |
+| Dock: folders that open as stacks, badges | Not built | Folders can be pinned and open in File Explorer |
+| 15 companions: walk, sit, sleep, work, celebrate, drag, pet, follow | Done | |
+
+## Music, Discord, messages, notifications
+
+| Feature | State | Note |
+|---|---|---|
+| Now playing and controls, from any Windows player | Done | No sign-in |
+| Seek, pause, track card on change | Done | |
+| Shuffle, repeat | Untested | |
+| Volume of the player | Done | The same volume the Windows mixer shows |
+| Synced lyrics in a widget and the notch | Done | From LRCLIB. Off until you turn it on. Choosing a line jumps there. Songs it does not know say so |
+| Spotify sign-in: playlists, queue | Not built | Spotify requires Premium and your own developer app. Nothing above needs it |
+| Notification cards: icon, sender, text, time, dismiss, slide-in, four corners | Done | Tested with real Windows notifications from made-up apps |
+| History, unread, clear (in Windows too), kept 1, 7 or 30 days | Done | |
+| Per app: mute, hide text, sound, priority | Done | Hidden text is not saved |
+| Held back during focus sessions | Done | |
+| Sounds | Untested | Three are included. They were not played, so nobody has judged them |
+| Sender's own picture | Not possible | Windows does not pass it on, so the app's icon is shown |
+| Avoiding double notifications | Partial | AURA explains Do not disturb and opens that page. It does not change the setting |
+| WhatsApp, Telegram | Untested | Neither is installed here. They arrive through the same route as the apps tested |
+| Opening the exact chat | Not possible | Windows only allows opening the app |
+| Discord: channel, server, people, speaking, mute, deafen, leave | Partial | Everything works against a stand-in built from Discord's documentation. The real Discord app answered the first step. A real call needs your own application ID |
+| Discord sign-in without a client secret, encrypted on this PC | Partial | As above |
+
+## Productivity
+
+| Feature | State | Note |
+|---|---|---|
+| Focus timer with sessions, breaks, history and companion reactions | Done | |
+| Mood boards: many boards, drag in, rearrange, notes, tags, search, delete with undo, export | Done | |
+| Mood boards: save from websites | Done | By link, by picking from a page, or by dragging from a browser. Pages that only load pictures for signed-in visitors need dragging |
+| Image tools: background removal, 2x and 4x enlarging, before and after, save, copy | Done | Runs on this PC's graphics card, or slower without one. The save dialog itself was not clicked |
+| Image tools: optional detailed cut-out model (170 MB) | Untested | Its result was checked by hand. Downloading it from inside the app was not |
+| Infinite canvas: pen, pencil, eraser, shapes, text, pictures, undo, zoom, six papers, autosave | Done | Pen pressure needs a tablet, so it is untested |
+| File search: seven categories, details, preview, open, show in folder | Done | Off until you turn it on. Names only, never contents. First list of 870,000 names took 93 s at low priority, later starts 14 s |
+| Clipboard history: 24 items, pictures, pins, search, clear | Partial | Off until you turn it on. Each part is tested, but never against your real clipboard |
+| Clipboard privacy: encrypted, skips what password managers mark, apps to ignore, pause | Done | |
+| Weekly planner: events, tasks, reminders, pictures, categories, drag between days | Done | |
+| Reminder cards, also with every window closed | Done | |
+| Keys that open tools from any app | Partial | Registered and tested inside AURA. The real key press was not tried |
+
+## Windows utilities
+
+| Feature | State | Note |
+|---|---|---|
+| Restore everything AURA changed | Done | Wallpaper, taskbar auto-hide, startup entry, power plan and proxy setting |
+| Volume mixer: each program, speakers, microphone, mute, live levels | Done | Tested on real devices by setting what was already set |
+| Choosing the audio device | Partial | Same test. Microsoft has no documented way, so AURA uses the one its own sound page uses. If that ever stops working AURA says so |
+| Wi-Fi and Bluetooth switches | Untested | Windows reports both radios and allows the switch. They were not actually switched |
+| Night light | Partial | Shown, and opens the Windows page. Windows gives other programs no way to switch it |
+| Brightness | Untested | This display does not answer over its cable, so no slider appears here. Built for displays that do, and for laptops |
+| Storage: drives, folder map, kinds, largest files | Done | 1.7 million files added up in 62 s at low priority |
+| Storage: clean-up of old temporary files and crash reports | Done | Only files untouched for a week. Tested in a made-up folder, never run on your real one. The Recycle Bin is only opened, not emptied |
+| Apps: list, details, open | Done | |
+| Apps: uninstall | Untested | Starts the program's own uninstaller after asking. Nothing was uninstalled |
+| Application clean-up | Partial | Sort apps by size or date and uninstall, and a link to the Windows startup list. Leftovers of removed apps are not searched for |
+| Screen recorder: any display, 30 or 60 fps, sound, microphone, pointer, folder | Partial | Encoding, sound timing and capture of the real screen were each tested. A full recording of your real screen was not made, for your privacy |
+| Website blocking: now, by schedule, in focus sessions | Partial | Rules tested in a real browser. The switch to your real proxy setting was only tested by writing back its own value. Does not apply to browsers or VPNs with their own proxy |
+| Gaming mode: notifications held back, priority only, or shown | Partial | The rules are tested. No notification was sent during a real game |
+| Gaming mode: Discord call and music in the small notch | Done | Seen with the fullscreen state switched on by the test |
+| Gaming mode: dock hides, notch ignores clicks | Done | Tested with a fullscreen window, not a game. Nothing can draw over exclusive fullscreen |
+| Performance mode: high performance power plan, always or in games | Partial | The rules and the plan list are tested. The plan was not really switched |
+
+## Settings
+
+| Feature | State | Note |
+|---|---|---|
+| All 18 sections, plus Tools | Done | |
+| Export and import | Done | Files never carry pinned programs, your city, your Discord ID, or startup and taskbar choices, and can never set them or switch on lyrics, Discord or notifications. Notes stay out of files and survive an import |
+| Reduced motion | Done | Stops effects and movement |
+
+## Measurements
+
+One 1920 by 1080 display at 240 Hz, i7-12700KF, debug build, all surfaces on.
+
+| State | Processor | Memory |
+|---|---|---|
+| Desktop idle, petals falling and the companion on | 5% to 15% of one core, 0.2% to 0.8% of the PC | 120 to 130 MB |
+| The same with effects off | Under 1% of one core | Not measured |
+| Lyrics playing, a Discord call and notifications on | About 16% of one core, 0.8% of the PC | 212 MB |

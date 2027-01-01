@@ -1,0 +1,56 @@
+import type { ReactNode } from 'react';
+import type { Icon } from '@phosphor-icons/react';
+import { monitors, patch, useSettings, type Settings } from '../lib/store';
+import { Segmented, Slider, Toggle } from '../ui/controls';
+
+export function Group({ title, note, children }: { title?: string; note?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="mb-7">
+      {title && <h3 className="mb-1 text-[0.95rem] font-[450]">{title}</h3>}
+      {note && <p className="mb-2 max-w-[62ch] text-dim">{note}</p>}
+      <div className="divide-y divide-line">{children}</div>
+    </section>
+  );
+}
+export function Line({ name, about, children, stack, icon: I }: { name: ReactNode; icon?: Icon; about?: ReactNode; children?: ReactNode; stack?: boolean }) {
+  return (
+    <div className={stack ? 'py-3' : 'flex min-h-13 items-center justify-between gap-6 py-2'}>
+      {I && <I size={22} weight="duotone" className="-mr-3 flex-none text-accent" />}
+      <div className={stack ? 'mb-2' : `min-w-0 ${I ? 'flex-1' : ''}`}>
+        <div>{name}</div>
+        {about && <div className="max-w-[58ch] text-[0.76rem] text-dim">{about}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+type Keys<M extends keyof Settings> = Extract<keyof Settings[M], string>;
+/** Controls bound to one settings module, so each row only names its key. */
+export function bind<M extends Exclude<keyof Settings, 'monitors' | 'theme'>>(module: M, s: Settings) {
+  const v = s[module] as any;
+  const set = (k: string, x: unknown) => patch({ [module]: { [k]: x } });
+  return {
+    toggle: (k: Keys<M>, name: string, about?: string) => <Line name={name} about={about}><Toggle label={name} on={!!v[k]} onChange={(x) => set(k, x)} /></Line>,
+    slider: (k: Keys<M>, name: string, min: number, max: number, step = 1, show: (n: number) => string = String, fallback?: number, about?: string) => {
+      const n = v[k] ?? fallback ?? min;
+      return <Line name={name} about={about}><div className="flex w-64 flex-none items-center gap-3"><Slider label={name} value={n} min={min} max={max} step={step} onChange={(x) => set(k, x)} /><span className="num w-14 flex-none text-right text-dim">{show(n)}</span></div></Line>;
+    },
+    pick: (k: Keys<M>, name: string, options: { id: string; name: string }[], about?: string) => <Line name={name} about={about}><Segmented label={name} value={v[k]} options={options} onChange={(x) => set(k, x)} /></Line>,
+  };
+}
+
+/** Where an element appears. An unplugged choice is kept and labelled, since it returns with the display. */
+export function MonitorPick({ module }: { module: 'notch' | 'dock' | 'companion' | 'notifications' }) {
+  const s = useSettings();
+  const all = monitors.use();
+  const v = s[module].monitor;
+  const gone = v !== 'primary' && v !== 'all' && !all.some((m) => m.key === v);
+  return (
+    <Line name="Display" about={gone ? 'The chosen display is not connected. Using the main display until it returns.' : undefined}>
+      <Segmented label="Display" value={v} options={[{ id: 'primary', name: 'Main' }, ...(all.length > 1 ? [{ id: 'all', name: 'All' }, ...all.map((m) => ({ id: m.key, name: m.name }))] : [])]} onChange={(monitor) => patch({ [module]: { monitor } })} />
+    </Line>
+  );
+}
+export const pct = (n: number) => `${Math.round(n * 100)}%`;
+export const px = (n: number) => `${Math.round(n)} px`;
