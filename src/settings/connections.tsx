@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { call, report, run } from '../lib/bridge';
 import { useLyrics } from '../lib/lyrics';
 import { access, appRules, discord, discordDo, media, patch, useSettings, type AppRule } from '../lib/store';
@@ -6,7 +6,8 @@ import { discordState } from '../ui/call';
 import { Toggle } from '../ui/controls';
 import { sourceName } from '../ui/music';
 import { AppIcon } from '../ui/notes';
-import { bind, Group, Line, MonitorPick } from './parts';
+import { bind, Group, Line, MonitorPick, Step } from './parts';
+import { SpotifyAccount } from './spotify';
 
 const LYRICS: Record<string, string> = { loading: 'Looking', synced: 'Synced lyrics found', plain: 'Found, but without timing', instrumental: 'Instrumental', none: 'None found', error: '' };
 
@@ -28,14 +29,10 @@ export function Music() {
         {s.music.lyrics && <Line name="In the notch" about="The line being sung appears in the resting notch."><Toggle label="Lyrics in the notch" on={s.notch.showLyrics} onChange={(showLyrics) => patch({ notch: { showLyrics } })} /></Line>}
         {s.music.lyrics && b.slider('offset', 'Timing', -2000, 2000, 50, (n) => (n ? `${n > 0 ? '+' : ''}${(n / 1000).toFixed(2)} s` : 'Exact'), 0, 'Higher shows each line later.')}
       </Group>
-      <Group title="Spotify account" note="Not built. Spotify only lets you connect a personal app if you have Premium, and it would add your playlists and queue. Everything above already works with the Spotify app."><></></Group>
+      <SpotifyAccount />
     </>
   );
 }
-
-const Step = ({ n, children }: { n: number; children: ReactNode }) => (
-  <li className="flex gap-3 py-2"><span className="num grid size-5.5 flex-none place-items-center rounded-full bg-fill2 text-[0.74rem]">{n}</span><span className="max-w-[60ch]">{children}</span></li>
-);
 
 export function Discord() {
   const s = useSettings();

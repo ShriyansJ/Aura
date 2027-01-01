@@ -32,7 +32,7 @@ Eighteen looks. Each one brings its own wallpaper, colours, glass and cat, with 
 </tr>
 </table>
 
-Or mix your own: panel material, dock size, widgets, pointer colour, falling rain or snow, and any picture of yours as the wallpaper.
+Or mix your own: panel material, dock size, widgets, pointer colour, falling rain or snow, and any picture or video of yours as the wallpaper. Videos play behind your icons without sound, and pause while a window covers them.
 
 <img src="docs/images/looks.webp" alt="The Looks page in settings">
 
@@ -70,9 +70,9 @@ One lives on your dock. It walks about, naps, works while you focus, celebrates 
 
 ## Widgets
 
-Twenty-five of them, moved and resized freely:
+Twenty-six of them, moved and resized freely:
 
-> Clock · Weather · Music · Lyrics · Messages · Notifications · Discord call · Focus timer · Tasks · Habits · Week planner · Reminders · Clipboard · Water · Countdown · Moon · Calendar · Photos · Notes · System · Volume · Storage · File shelf · Reading list · Battery
+> Clock · Weather · Music · Lyrics · Spotify · Messages · Notifications · Discord call · Focus timer · Tasks · Habits · Week planner · Reminders · Clipboard · Water · Countdown · Moon · Calendar · Photos · Notes · System · Volume · Storage · File shelf · Reading list · Battery
 
 ## Tools
 
@@ -100,16 +100,19 @@ Each is off until you turn it on in Settings.
 
 - **Lyrics** come from LRCLIB, which receives the title, artist, album and length of what you play.
 - **Notifications and messages** are read from Windows and stay on this PC. Turn on Do not disturb in Windows if you do not want its banners as well.
+- **Spotify** playlists and what is up next need Premium and a free application that you create. Settings, Music lists the four steps. Playing and skipping work without it.
 - **Discord** needs a free application that you create. Settings, Discord lists the four steps.
 
 ## Install
 
 Download the installer from the [latest release](https://github.com/ShriyansJ/Aura/releases/latest) and run it, or [build it](#build) yourself. It is not code signed, so Windows SmartScreen asks before the first run. No administrator rights are needed.
 
+From 0.2 on, AURA looks for a newer version once a day and puts a dot on its dock button. It installs only when you choose Update now in Settings, and accepts only installers signed with its own key. The daily look can be turned off there.
+
 Right-click the tray icon to edit the desktop, hide everything, open settings or quit.
 
 > [!NOTE]
-> AURA is version 0.1. The [checklist](docs/CHECKLIST.md) says feature by feature what works, what is only partly tested and what is not built. Discord calls, for one, have been tested against a stand-in and not yet in a real call.
+> AURA is version 0.2. The [checklist](docs/CHECKLIST.md) says feature by feature what works, what is only partly tested and what is not built. Discord calls and Spotify playlists, for two, have been tested against stand-ins and not yet for real.
 
 ## Build
 
@@ -120,6 +123,8 @@ npm install
 npm run tauri dev      # with live reload
 npm run tauri build    # installer
 ```
+
+`tools/release.sh` builds the signed installer and the `latest.json` that installed copies look for. It needs the signing key, which is not in this repository.
 
 How it is put together is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -134,6 +139,8 @@ bash tools/test/quiet.sh <dir>    # everything that can run unseen, on an invisi
 ```
 
 `tools/test/installer.ps1` installs, runs and uninstalls the release build, also unseen.
+
+`tools/test/behind.ps1` plays a clip behind the real desktop icons for a few seconds.
 
 `tools/test/native.ps1` and `explorer.ps1` check click-through, Show desktop, fullscreen and recovery. They need the real desktop, so they minimise your windows for a moment.
 

@@ -4,6 +4,7 @@
     "launchAtStartup": false,
     "autoHideTaskbar": false,
     "hideTaskbar": false,
+    "checkUpdates": true,
     "hour24": true,
     "reducedMotion": false
   },
@@ -112,6 +113,10 @@
     "lyrics": false,
     "offset": 0,
     "announce": false
+  },
+  "spotify": {
+    "enabled": false,
+    "clientId": ""
   },
   "notifications": {
     "enabled": false,

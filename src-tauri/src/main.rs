@@ -24,6 +24,7 @@ mod quick;
 mod record;
 mod reminders;
 mod shelf;
+mod spotify;
 mod stack;
 mod shell;
 mod storage;
@@ -32,6 +33,8 @@ mod surfaces;
 mod system;
 mod taskbar;
 mod tools;
+mod updates;
+mod video_wallpaper;
 mod vision;
 mod wallpaper;
 
@@ -94,6 +97,12 @@ pub fn settings_changed(app: &AppHandle, before: &Value, after: &Value) -> Res<(
     }
     if changed("/discord") {
         app.state::<discord::Discord>().wake();
+    }
+    if changed("/spotify") {
+        app.state::<spotify::Spotify>().inner().settle(app);
+    }
+    if changed("/performance/pauseWhenCovered") {
+        video_wallpaper::pace(app);
     }
     if changed("/music") {
         app.state::<media::Media>().refresh();
@@ -198,7 +207,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
 }
 
 fn main() {
-    if taskbar::guarding() {
+    if taskbar::guarding() || video_wallpaper::playing() {
         return;
     }
     let arg = |a: &str| std::env::args().any(|x| x == a);
@@ -216,6 +225,7 @@ fn main() {
     }
     let app = builder
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             store::settings_get,
             store::settings_patch,
@@ -277,6 +287,14 @@ fn main() {
             notifications::notify_settings,
             discord::discord_now,
             discord::discord_do,
+            spotify::spotify_now,
+            spotify::spotify_do,
+            spotify::spotify_playlists,
+            spotify::spotify_queue,
+            spotify::spotify_play,
+            updates::updates_now,
+            updates::updates_do,
+            video_wallpaper::video_state,
             focus::focus_get,
             focus::focus_start,
             focus::focus_toggle,
@@ -368,6 +386,7 @@ fn main() {
             std::fs::create_dir_all(&dir)?;
             app.manage(Store::open(&dir.join("aura.db"))?);
             app.manage(wallpaper::Wallpapers::default());
+            app.manage(video_wallpaper::Videos::default());
             let store = app.state::<Store>();
             store.adopt_monitor(&monitors::all().iter().map(|m| m.key.as_str()).collect::<Vec<_>>())?;
             if restoring {
@@ -390,6 +409,9 @@ fn main() {
             app.manage(discord::Discord::start(h.clone()));
             app.state::<notifications::Notifier>().wake();
             app.state::<discord::Discord>().wake();
+            app.manage(spotify::Spotify::default());
+            app.state::<spotify::Spotify>().inner().settle(&h);
+            updates::start(h.clone());
             app.manage(files::Files::start(h.clone()));
             app.state::<files::Files>().sync();
             clipboard::start(h.clone());

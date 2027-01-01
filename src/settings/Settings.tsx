@@ -21,6 +21,7 @@ import { Materials, Thumb, Wallpapers } from './gallery';
 import { LooksPage } from './looks';
 import { CatPage } from './cat';
 import { FocusPage } from './focus';
+import { Updates } from './updates';
 import { bind, Group, Line, MonitorPick, pct, px } from './parts';
 
 const TIMES = (n: number) => `${n.toFixed(2).replace(/0$/, '')}x`;
@@ -38,6 +39,7 @@ function General() {
         {b.toggle('hour24', '24-hour clock')}
         {b.toggle('reducedMotion', 'Reduce motion', 'Turns off movement and desktop effects. AURA also follows the Windows setting.')}
       </Group>
+      <Updates />
       <Group title="Weather" note="Uses Open-Meteo, which needs no account. Only the city you choose is sent, rounded to about a kilometre.">
         <Line name="City" about={s.weather.place ?? 'Not set'}><div className="w-64"><PlacePicker /></div></Line>
         <Line name="Units"><Segmented label="Units" value={s.weather.fahrenheit ? 'f' : 'c'} options={[{ id: 'c', name: 'Celsius' }, { id: 'f', name: 'Fahrenheit' }]} onChange={(v) => patch({ weather: { fahrenheit: v === 'f' } })} /></Line>

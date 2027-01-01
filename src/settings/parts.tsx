@@ -25,6 +25,11 @@ export function Line({ name, about, children, stack, icon: I }: { name: ReactNod
   );
 }
 
+/** One numbered instruction of a setup done outside AURA. */
+export const Step = ({ n, children }: { n: number; children: ReactNode }) => (
+  <li className="flex gap-3 py-2"><span className="num grid size-5.5 flex-none place-items-center rounded-full bg-fill2 text-[0.74rem]">{n}</span><span className="max-w-[60ch]">{children}</span></li>
+);
+
 type Keys<M extends keyof Settings> = Extract<keyof Settings[M], string>;
 /** Controls bound to one settings module, so each row only names its key. */
 export function bind<M extends Exclude<keyof Settings, 'monitors' | 'theme'>>(module: M, s: Settings) {

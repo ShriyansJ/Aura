@@ -6,6 +6,7 @@
 use crate::live_wallpaper;
 use crate::monitors::{self, hash, wide, Monitor};
 use crate::store::{err, Res, Store};
+use crate::video_wallpaper as video;
 use image::{imageops, DynamicImage, GenericImageView, RgbImage};
 use parking_lot::Mutex;
 use serde::Serialize;
@@ -41,6 +42,7 @@ pub struct Entry {
     tags: Vec<String>,
     favourite: bool,
     imported: bool,
+    video: bool,
 }
 
 /// Initialises COM on this thread for the lifetime of the guard.
@@ -73,7 +75,12 @@ fn theme_wallpaper(theme: &str) -> Option<String> {
     t.iter().find(|t| t["id"] == theme)?["wallpaper"].as_str().map(String::from)
 }
 
+/// The picture of a wallpaper. For a video, the one taken from it when it was added.
 fn source(app: &AppHandle, id: &str) -> Res<PathBuf> {
+    original(app, id).map(|p| if video::is_video(&p) { p.with_extension("jpg") } else { p })
+}
+
+fn original(app: &AppHandle, id: &str) -> Res<PathBuf> {
     if library().iter().any(|w| w["id"] == id) {
         return Ok(app.path().resource_dir().map_err(err)?.join("wallpapers").join(format!("{id}.jpg")));
     }
@@ -278,6 +285,7 @@ fn apply(app: &AppHandle) -> Res<()> {
     let store = app.state::<Store>();
     let engine = store.get("/wallpaper/engine").as_str().unwrap_or("aura").to_string();
     let mut problem = None;
+    let mut films = vec![];
     let mons = monitors::all();
     let count = mons.len();
     for m in mons {
@@ -289,7 +297,13 @@ fn apply(app: &AppHandle) -> Res<()> {
                     .map(String::from)
                     .or_else(|| theme_wallpaper(store.get("/theme").as_str().unwrap_or("")))
                     .ok_or("This theme has no wallpaper.")?;
-                let file = composed(app, &m, &id, &source(app, &id)?, &cfg)?;
+                let picture = source(app, &id)?;
+                let file = composed(app, &m, &id, &picture, &cfg)?;
+                let film = original(app, &id)?;
+                if video::is_video(&film) {
+                    let size = image::image_dimensions(&picture).map_err(err)?;
+                    films.push((m.id.clone(), video::spec(&m, &film, size, &cfg)));
+                }
                 let next = Applied { id, file: file.to_string_lossy().into() };
                 if !hands_off() && state.applied.lock().get(&m.id) != Some(&next) {
                     unsafe {
@@ -318,6 +332,9 @@ fn apply(app: &AppHandle) -> Res<()> {
             }
             Err(e) => problem = Some(e),
         }
+    }
+    if let Err(e) = video::sync(app, films) {
+        problem = Some(e);
     }
     prune(app, &state)?;
     app.emit("wallpaper:changed", &*state.applied.lock()).map_err(err)?;
@@ -369,12 +386,16 @@ pub fn wallpaper_library(store: State<Store>) -> Res<Vec<Entry>> {
     let mut out: Vec<Entry> = rows
         .iter()
         .filter(|r| r.1.is_some())
-        .map(|r| Entry {
-            id: r.0.clone(),
-            title: r.2.clone().unwrap_or_else(|| "Imported".into()),
-            tags: vec!["imported".into()],
-            favourite: r.3,
-            imported: true,
+        .map(|r| {
+            let video = r.1.as_ref().is_some_and(|p| video::is_video(Path::new(p)));
+            Entry {
+                id: r.0.clone(),
+                title: r.2.clone().unwrap_or_else(|| "Imported".into()),
+                tags: if video { vec!["imported".into(), "video".into()] } else { vec!["imported".into()] },
+                favourite: r.3,
+                imported: true,
+                video,
+            }
         })
         .collect();
     out.extend(bundled.iter().filter_map(|w| {
@@ -385,6 +406,7 @@ pub fn wallpaper_library(store: State<Store>) -> Res<Vec<Entry>> {
             tags: w["tags"].as_array()?.iter().filter_map(|t| t.as_str().map(String::from)).collect(),
             id,
             imported: false,
+            video: false,
         })
     }));
     Ok(out)
@@ -408,6 +430,10 @@ pub fn wallpaper_import(app: AppHandle, store: State<Store>, paths: Vec<String>)
     let mut ids = vec![];
     for p in paths {
         let src = Path::new(&p);
+        if video::is_video(src) {
+            ids.push(import_video(&store, &dir, src)?);
+            continue;
+        }
         let img = open_image(src)?;
         let (w, h) = img.dimensions();
         if w < 320 || h < 180 {
@@ -424,11 +450,41 @@ pub fn wallpaper_import(app: AppHandle, store: State<Store>, paths: Vec<String>)
     Ok(ids)
 }
 
+/// Copies a video and takes the picture shown behind glass, and whenever the video cannot play.
+fn import_video(store: &Store, dir: &Path, src: &Path) -> Res<String> {
+    let about = std::fs::metadata(src).map_err(|e| format!("Could not open {}: {e}", src.display()))?;
+    if about.len() > video::LIMIT {
+        return Err("That video is larger than 1 GB. A short loop works best.".into());
+    }
+    let id = format!("user-{}", hash(&format!("{}{}{:?}", src.display(), about.len(), about.modified().ok())));
+    let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("mp4").to_lowercase();
+    let (to, picture) = (dir.join(format!("{id}.{ext}")), dir.join(format!("{id}.jpg")));
+    let title = src.file_stem().and_then(|s| s.to_str()).unwrap_or("Imported");
+    let done = (|| {
+        if !to.exists() {
+            video::poster(src, &picture)?;
+            // Under another name until it is whole.
+            let part = to.with_extension("part");
+            std::fs::copy(src, &part).and_then(|_| std::fs::rename(&part, &to)).map_err(err)?;
+        }
+        store.wallpaper_import(&id, &to.to_string_lossy(), title)
+    })();
+    if let Err(e) = done {
+        let _ = (std::fs::remove_file(&picture), std::fs::remove_file(to.with_extension("part")));
+        return Err(e);
+    }
+    Ok(id)
+}
+
 /// Removes an imported wallpaper. Only ever deletes AURA's own copy, never the file it came from.
 #[tauri::command(async)]
 pub fn wallpaper_remove(app: AppHandle, store: State<Store>, id: String) -> Res<()> {
-    let path = source(&app, &id)?;
+    let path = original(&app, &id)?;
     if path.starts_with(data_dir(&app, "wallpapers")?) {
+        if video::is_video(&path) {
+            video::let_go(&app, &path);
+            let _ = std::fs::remove_file(path.with_extension("jpg"));
+        }
         let _ = std::fs::remove_file(&path);
         store.wallpaper_remove(&id)?;
     }

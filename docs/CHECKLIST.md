@@ -21,8 +21,8 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 | Multiple monitors | Untested | Built with per-display layout, scale and wallpaper. Only one display was available, so only the placement maths was tested |
 | DPI scaling | Untested | Placement is tested from 100% to 300%. The running app was only seen at 100% |
 | Low processor and memory use | Done | See the measurements below |
-| Installer, upgrade in place, uninstaller that restores Windows | Done | Silent runs only, last done with the phase 3 installer, whose scripts have not changed since. The newest one was not installed here, because that could touch the AURA already on this PC. Its program was started on its own and left Windows as it was. The installer's own pages were not clicked through |
-| Updates | Not built | Needs somewhere to publish releases. Run a newer installer over the old one instead |
+| Installer, upgrade in place, uninstaller that restores Windows | Done | 0.2.0 was installed over 0.1.0 with its data kept. Silent and update runs only: the installer's own pages were not clicked through. The uninstaller was last run with the phase 3 installer, whose scripts have not changed since |
+| Updates: look on GitHub, install on request | Done | An installed copy updated itself to 0.2.0 from a local page: found, downloaded, closed, installed, opened again, data unchanged. Older, altered and wrongly signed installers are refused. Versions before 0.2.0 have no update button |
 | Code signing | Not built | Needs a paid certificate. Windows will warn about an unknown publisher |
 
 ## Desktop and widgets
@@ -50,11 +50,11 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 | Search, favourites, import, fill, fit, crop | Done | Crop position was not checked by eye |
 | Fourteen materials with six sliders | Done | Nine on the Looks page, the other five under Fine-tune the glass |
 | Coloured mouse pointer | Partial | The arrow and the hand. Lasts while AURA runs, and the Windows pointers are never changed. Drawing them is tested; handing them to Windows was not, because that would change the pointer of whoever is using the PC |
-| Movement over any wallpaper: calm, rain, snow, fog, fireflies, petals | Done | Drawn over the picture. The picture itself stays still |
+| Movement over any wallpaper: calm, rain, snow, fog, fireflies, petals | Done | Drawn over the picture or video |
 | Glass over other apps | Partial | Shows frosted wallpaper, as Windows 11 Mica does, not the app behind |
 | Wallpaper Engine: AURA follows what it shows, and can choose for it | Partial | Tested against a made-up Steam folder, since the program itself is not installed here. Starting it quietly uses a switch its own help does not mention. The glass is made from the wallpaper's preview picture. With several displays the first one is followed, and a playlist only when Wallpaper Engine saves its settings |
 | Lively | Untested | Not installed here |
-| Video wallpapers drawn by AURA | Not built | It has to sit behind the desktop icons, which can only be checked on the real desktop |
+| Video wallpapers drawn by AURA | Done | MP4, M4V, MOV, WebM, MKV and WMV that Windows can decode. Checked on the real desktop: behind the icons, in front of the Windows wallpaper, and gone without a trace afterwards. No sound. The glass shows a still picture of the video. Two displays are untested |
 
 ## Notch, dock, companion
 
@@ -85,7 +85,7 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 | Shuffle, repeat | Done | Tested with a silent test player |
 | Volume of the player | Done | The same volume the Windows mixer shows |
 | Synced lyrics in a widget and the notch | Done | From LRCLIB. Off until you turn it on. Choosing a line jumps there. Songs it does not know say so |
-| Spotify sign-in: playlists, queue | Not built | Spotify requires Premium and your own developer app. Nothing above needs it |
+| Spotify sign-in: playlists, queue | Partial | Tested against a stand-in for Spotify's service, not with a real account. Needs Premium and your own Spotify application |
 | Notification cards: icon, sender, text, time, dismiss, slide-in, four corners | Done | Tested with real Windows notifications from made-up apps |
 | History, unread, clear (in Windows too), kept 1, 7 or 30 days | Done | |
 | Per app: mute, hide text, sound, priority | Done | Hidden text is not saved |

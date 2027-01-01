@@ -182,6 +182,23 @@ export interface DiscordView {
   deaf: boolean;
 }
 export const discord = remote<DiscordView>({ status: 'off', error: null, user: null, call: null, mute: false, deaf: false }, () => call('discord_now'), 'discord:changed');
+export interface SpotifyView {
+  status: 'off' | 'needs-id' | 'sign-in' | 'waiting' | 'ready';
+  error: string | null;
+  name: string | null;
+}
+export const spotify = remote<SpotifyView>({ status: 'off', error: null, name: null }, () => call('spotify_now'), 'spotify:changed');
+export const spotifyDo = (action: 'sign-in' | 'cancel' | 'sign-out') => run('spotify_do', { action });
+
+export interface UpdateView {
+  status: 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'installing' | 'failed';
+  version: string | null;
+  notes: string | null;
+  percent: number;
+  error: string | null;
+}
+export const updates = remote<UpdateView>({ status: 'idle', version: null, notes: null, percent: 0, error: null }, () => call('updates_now'), 'updates:changed');
+export const updatesDo = (action: 'check' | 'install') => run('updates_do', { action });
 export const discordDo = (action: 'sign-in' | 'sign-out' | 'retry' | 'mute' | 'deafen' | 'leave') => run('discord_do', { action });
 
 export interface Session {

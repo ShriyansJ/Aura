@@ -162,6 +162,22 @@ impl Store {
         self.settings().pointer(pointer).cloned().unwrap_or(Value::Null)
     }
 
+    /// Something only this Windows account can read back, such as a sign-in.
+    pub fn secret(&self, key: &str) -> Option<Value> {
+        let raw: Vec<u8> = self.db.lock().query_row("SELECT value FROM secrets WHERE key=?1", [key], |r| r.get(0)).ok()?;
+        serde_json::from_slice(&protect(&raw, false).ok()?).ok()
+    }
+    pub fn secret_keep(&self, key: &str, v: Option<&Value>) -> Res<()> {
+        let sealed = v.map(|v| protect(v.to_string().as_bytes(), true)).transpose()?;
+        let db = self.db.lock();
+        match sealed {
+            None => db.execute("DELETE FROM secrets WHERE key=?1", [key]),
+            Some(s) => db.execute("INSERT OR REPLACE INTO secrets(key,value) VALUES(?1,?2)", rusqlite::params![key, s]),
+        }
+        .map(drop)
+        .map_err(err)
+    }
+
     pub fn flag(&self, pointer: &str) -> bool {
         self.get(pointer).as_bool().unwrap_or(false)
     }
@@ -560,7 +576,7 @@ pub fn log_remove(app: AppHandle, store: State<Store>, kind: String, id: i64) ->
 /// Settings plus the widget layout. User content such as notes and tasks is deliberately left out.
 /// Settings that belong to this PC and its owner rather than to the look: they never leave in an export, and a
 /// file never sets them. Dock items start programs, `general` changes Windows, and weather holds a home city.
-const PERSONAL: [(&str, &str); 22] = [
+const PERSONAL: [(&str, &str); 24] = [
     ("dock", "items"),
     ("performance", "power"),
     ("recording", "folder"),
@@ -580,6 +596,8 @@ const PERSONAL: [(&str, &str); 22] = [
     ("music", "lyrics"),
     ("discord", "enabled"),
     ("discord", "clientId"),
+    ("spotify", "enabled"),
+    ("spotify", "clientId"),
     ("clipboard", "enabled"),
     ("clipboard", "ignore"),
     ("files", "enabled"),

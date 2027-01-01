@@ -290,6 +290,7 @@ fn scan() {
     };
     if changed {
         let _ = app.emit("shell:state", &next);
+        crate::video_wallpaper::pace(app);
     }
     if game {
         sync();

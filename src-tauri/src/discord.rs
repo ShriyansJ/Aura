@@ -341,7 +341,7 @@ fn unframe(b: &mut Vec<u8>) -> Res<Option<(u32, Value)>> {
 
 // Signing in ------------------------------------------------------------------------------------------------------
 
-fn base64url(b: &[u8]) -> String {
+pub fn base64url(b: &[u8]) -> String {
     const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let mut out = String::new();
     for c in b.chunks(3) {
@@ -354,7 +354,7 @@ fn base64url(b: &[u8]) -> String {
 }
 
 /// A one-time verifier and its challenge. With these no client secret is needed.
-fn pkce() -> Res<(String, String)> {
+pub fn pkce() -> Res<(String, String)> {
     let mut r = [0u8; 48];
     unsafe { BCryptGenRandom(None, &mut r, BCRYPT_USE_SYSTEM_PREFERRED_RNG).ok().map_err(err)? };
     let verifier = base64url(&r);

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppWindow, ArrowSquareOut, CaretUp, Desktop, GearSix, PencilSimple, PushPin, PushPinSlash, SpeakerHigh, WifiHigh, WifiSlash, X } from '@phosphor-icons/react';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { call, fileUrl, report, run } from '../lib/bridge';
-import { moduleFor, notes, patch, remote, shell, useMonitor, useSettings, type Note } from '../lib/store';
+import { moduleFor, notes, patch, remote, shell, updates, useMonitor, useSettings, type Note } from '../lib/store';
 import { clock, useNow } from '../lib/time';
 import { Tile } from '../apps/tools';
 import { Glass, type Anchor } from '../theme/Glass';
@@ -69,6 +69,7 @@ export default function Dock() {
   const m = useMonitor();
   const cfg = moduleFor(s, 'dock', m.key);
   const sh = shell.use();
+  const newer = updates.use().status === 'available';
   const live = running.use();
   const now = useNow('minute');
   const vertical = cfg.edge === 'left' || cfg.edge === 'right';
@@ -257,6 +258,8 @@ export default function Dock() {
   };
   const launch = (e: Entry) => {
     setBounce(e.id);
+    // The dot on AURA's button promises an update, so that is what it opens.
+    if (newer && e.item!.kind === 'aura' && e.target === 'settings') return run('settings_open', { page: 'general' });
     run('dock_launch', { id: e.item!.id });
   };
   const click = (e: Entry) => {
@@ -347,6 +350,7 @@ export default function Dock() {
                   shift={drag?.id === e.id && drag.moved ? drag.d : 0}
                   onClick={() => click(e)}
                   waiting={cfg.badges && !e.run?.active ? waiting.get(e.id)!.length : 0}
+                  newer={newer && e.item?.kind === 'aura' && e.target === 'settings'}
                   onMenu={() => setMenu({ e, at: spot(e) })}
                   onMiddle={() => (e.item ? run('dock_launch', { id: e.item.id }) : run('dock_launch_running', { key: e.run!.key }))}
                   onDown={(v) => e.item && setDrag({ id: e.id, from: vertical ? v.clientY : v.clientX, d: 0, moved: false })}
@@ -407,6 +411,8 @@ interface IconProps {
   bounce: boolean;
   shift: number;
   waiting: number;
+  /** A newer AURA can be installed. */
+  newer: boolean;
   onClick: () => void;
   onMenu: () => void;
   onMiddle: () => void;
@@ -414,7 +420,7 @@ interface IconProps {
   onMove: (e: React.PointerEvent) => void;
   onUp: () => void;
 }
-function IconButton({ e, size, edge, label, bounce, shift, waiting, onClick, onMenu, onMiddle, onDown, onMove, onUp }: IconProps) {
+function IconButton({ e, size, edge, label, bounce, shift, waiting, newer, onClick, onMenu, onMiddle, onDown, onMove, onUp }: IconProps) {
   const src = useIcon(e.item?.kind === 'aura' ? '' : e.target);
   const vertical = edge === 'left' || edge === 'right';
   const tip = { bottom: 'bottom-full left-1/2 mb-2 -translate-x-1/2', top: 'top-full left-1/2 mt-2 -translate-x-1/2', left: 'left-full top-1/2 ml-3 -translate-y-1/2', right: 'right-full top-1/2 mr-3 -translate-y-1/2' }[edge];
@@ -424,7 +430,7 @@ function IconButton({ e, size, edge, label, bounce, shift, waiting, onClick, onM
   return (
     <button
       data-icon={e.id}
-      aria-label={e.title + (n ? `, ${n} open` : '') + (waiting ? `, ${waiting} new` : '')}
+      aria-label={e.title + (n ? `, ${n} open` : '') + (waiting ? `, ${waiting} new` : '') + (newer ? ', update ready' : '')}
       onClick={onClick}
       onAuxClick={(v) => v.button === 1 && onMiddle()}
       onContextMenu={onMenu}
@@ -441,6 +447,7 @@ function IconButton({ e, size, edge, label, bounce, shift, waiting, onClick, onM
       <span className={`block size-full transition-transform duration-150 group-active:scale-90 ${bounce ? 'animate-[hop_.45s_ease-out_2]' : ''}`}>
         {e.item?.kind === 'aura' ? (e.target === 'settings' ? AURA : <Tile id={e.target} />) : src ? <img src={src} alt="" draggable={false} className="size-full object-contain" /> : <span className="display grid size-full place-items-center rounded-xl bg-fill2 text-lg">{e.title[0]}</span>}
       </span>
+      {newer && <i className="pointer-events-none absolute top-0 right-0 z-10 size-3 rounded-full bg-accent shadow-sm ring-2 shadow-black/40 ring-black/30" />}
       {waiting > 0 && <b className="num pointer-events-none absolute -top-1 -right-1 z-10 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-accent px-1 text-[0.66rem] font-medium text-(--on-accent) shadow-sm shadow-black/40">{waiting > 99 ? '99+' : waiting}</b>}
       {n > 0 && <i className={`absolute block rounded-full transition-all duration-300 ${dot} ${e.run!.active ? 'bg-ink' : 'bg-ink/65'}`} style={vertical ? { width: 3.5, height: wide } : { height: 3.5, width: wide }} />}
       {label && <span className={`pointer-events-none absolute z-20 rounded-lg bg-tint px-2.5 py-1 text-[0.76rem] whitespace-nowrap opacity-0 shadow-lg shadow-black/30 transition-opacity duration-150 group-hover:opacity-100 ${tip}`}>{e.title}</span>}

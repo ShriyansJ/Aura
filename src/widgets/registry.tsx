@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { BatteryCharging, Bell, BookOpen, CalendarBlank, CalendarDots, ChatCircle, CheckCircle, Clipboard, Clock as ClockIcon, CloudSun, Cpu, DiscordLogo, Drop, HardDrive, Heart, HourglassMedium, ImageSquare, Moon as MoonIcon, MusicNote, MusicNotes, NotePencil, SpeakerHigh, Stack, Timer, type Icon } from '@phosphor-icons/react';
+import { BatteryCharging, Bell, BookOpen, CalendarBlank, CalendarDots, ChatCircle, CheckCircle, Clipboard, Clock as ClockIcon, CloudSun, Cpu, DiscordLogo, Drop, HardDrive, Heart, HourglassMedium, ImageSquare, Moon as MoonIcon, MusicNote, MusicNotes, NotePencil, SpeakerHigh, SpotifyLogo, Stack, Timer, type Icon } from '@phosphor-icons/react';
 import { Battery, System } from './system';
 import { Calendar, Clock, Countdown, Moon } from './time';
 import { Discord } from './discord';
@@ -10,6 +10,7 @@ import { Music, Photos } from './media';
 import { ClipboardWidget, Reminders } from './memory';
 import { Messages, Notifications } from './messages';
 import { Reading, Shelf, StorageWidget, VolumeWidget } from './utility';
+import { Spotify } from './spotify';
 import { Weather } from './weather';
 
 export interface WidgetProps {
@@ -34,6 +35,7 @@ export const widgets: Record<string, WidgetDef> = {
   weather: { title: 'Weather', about: 'Current conditions and the next few days', icon: CloudSun, view: Weather, size: [250, 148], min: [200, 120] },
   music: { title: 'Music', about: 'Controls whatever is playing on this PC', icon: MusicNote, view: Music, size: [330, 172], min: [250, 92] },
   lyrics: { title: 'Lyrics', about: 'Follows along with what is playing', icon: MusicNotes, view: Lyrics, size: [330, 200], min: [220, 110] },
+  spotify: { title: 'Spotify', about: 'Your playlists and what is up next', icon: SpotifyLogo, view: Spotify, size: [300, 320], min: [230, 200] },
   messages: { title: 'Messages', about: 'WhatsApp, Telegram, Discord and others', icon: ChatCircle, view: Messages, size: [300, 250], min: [230, 130] },
   notifications: { title: 'Notifications', about: 'Everything your apps have sent', icon: Bell, view: Notifications, size: [300, 300], min: [230, 130] },
   discord: { title: 'Discord call', about: 'Who is in your voice channel, mute and leave', icon: DiscordLogo, view: Discord, size: [270, 220], min: [220, 150] },

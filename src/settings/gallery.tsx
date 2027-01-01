@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { DownloadSimple, Heart, MagnifyingGlass, Trash } from '@phosphor-icons/react';
+import { DownloadSimple, FilmStrip, Heart, MagnifyingGlass, Trash } from '@phosphor-icons/react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { call, fileUrl, report, run } from '../lib/bridge';
 import { monitors, patch, useSettings } from '../lib/store';
@@ -26,6 +26,7 @@ export interface Entry {
   tags: string[];
   favourite: boolean;
   imported: boolean;
+  video: boolean;
 }
 interface External {
   engine: 'wallpaper-engine' | 'lively';
@@ -50,11 +51,13 @@ export function useLibrary(target = 'every') {
     } else patch({ wallpaper: { engine: 'aura' }, monitors: { [target]: { wallpaper: { ...s.monitors[target]?.wallpaper, ...c } } } });
   };
   const current: string | null | undefined = base.engine === 'aura' ? (cfg.id ?? themes.find((t) => t.id === s.theme)?.wallpaper) : null;
+  const [adding, setAdding] = useState(false);
   const add = async () => {
-    const sel = await open({ multiple: true, filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp'] }] });
+    const [images, videos] = [['jpg', 'jpeg', 'png', 'webp', 'bmp'], ['mp4', 'm4v', 'mov', 'webm', 'mkv', 'wmv']];
+    const sel = await open({ multiple: true, filters: [{ name: 'Pictures and videos', extensions: [...images, ...videos] }] });
     if (!sel) return;
-    const ids = await call<string[]>('wallpaper_import', { paths: sel });
-    load();
+    setAdding(true);
+    const ids = await call<string[]>('wallpaper_import', { paths: sel }).finally(() => { setAdding(false); load(); });
     if (ids[0]) set({ id: ids[0] });
   };
   const remove = (w: Entry) => void call('wallpaper_remove', { id: w.id }).then(() => { if (current === w.id) set({ id: null }); load(); }, report);
@@ -62,7 +65,7 @@ export function useLibrary(target = 'every') {
     setList(list.map((x) => (x.id === w.id ? { ...x, favourite: !x.favourite } : x)));
     run('wallpaper_favourite', { id: w.id, on: !w.favourite });
   };
-  return { list, cfg, set, current, add, remove, like };
+  return { list, cfg, set, current, add, adding, remove, like };
 }
 
 export function WallpaperTile({ w, lib }: { w: Entry; lib: ReturnType<typeof useLibrary> }) {
@@ -72,6 +75,7 @@ export function WallpaperTile({ w, lib }: { w: Entry; lib: ReturnType<typeof use
       <button aria-pressed={on} aria-label={w.title} onClick={() => lib.set({ id: w.id })} className={`block aspect-video w-full overflow-hidden rounded-2xl ${on ? 'outline-2 outline-offset-2 outline-white' : ''}`}>
         <Thumb id={w.id} className="size-full transition-transform duration-700 ease-out group-hover:scale-105" />
       </button>
+      {w.video && <span className="pointer-events-none absolute top-2 left-2 flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[0.7rem] text-white"><FilmStrip size={13} /> Video</span>}
       <div className="mt-1 flex h-7 items-center justify-between pl-1">
         <span className="truncate">{w.title}</span>
         <span className="flex">
@@ -138,7 +142,8 @@ export function Wallpapers() {
       {we && live}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <label className="relative w-56"><MagnifyingGlass className="absolute top-2.25 left-2.5 text-dim" /><input className="field !pl-8" aria-label="Search wallpapers" placeholder="Search wallpapers" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        <button className="btn" onClick={() => void lib.add().catch(report)}><DownloadSimple /> Import</button>
+        <button className="btn" disabled={lib.adding} onClick={() => void lib.add().catch(report)}><DownloadSimple /> {lib.adding ? 'Adding' : 'Import'}</button>
+        <span className="text-[0.76rem] text-dim">Pictures, or videos up to 1 GB. Videos play without sound and pause while a window covers them.</span>
       </div>
       <div className="mb-4 flex flex-wrap gap-1">{tags.map((t) => <button key={t} aria-pressed={tag === t} onClick={() => setTag(t)} className={`rounded-full px-2.5 py-0.5 text-[0.78rem] capitalize ${tag === t ? 'bg-ink text-tint' : 'text-dim hover:bg-fill'}`}>{t}</button>)}</div>
       {!seen.length && list.length > 0 && <p className="py-8 text-center text-dim">{tag === 'favourites' ? 'No favourites yet. Use the heart on any wallpaper.' : 'Nothing matches that search.'}</p>}

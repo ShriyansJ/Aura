@@ -1,6 +1,6 @@
 [package]
 name = "aura"
-version = "0.1.1"
+version = "0.2.0"
 description = "AURA desktop environment"
 edition = "2021"
 
@@ -11,6 +11,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon", "protocol-asset", "image-png"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
+# Uses the TLS Windows has, like the rest of AURA.
+tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls", "system-proxy"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rusqlite = { version = "0.44", features = ["bundled"] }
@@ -37,12 +39,14 @@ windows = { version = "0.62", features = [
   "UI_Notifications",
   "UI_Notifications_Management",
   "Web_Http",
+  "Web_Http_Filters",
   "Web_Http_Headers",
   "Win32_Devices_Display",
   "Win32_Devices_FunctionDiscovery",
   "Win32_Foundation",
   "Win32_Graphics_Direct3D",
   "Win32_Graphics_Direct3D11",
+  "Win32_Graphics_Dxgi",
   "Win32_Graphics_Dxgi_Common",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",

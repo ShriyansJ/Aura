@@ -4,13 +4,26 @@ use crate::store::{err, Res};
 use windows::core::{Interface, HSTRING};
 use windows::Foundation::Uri;
 use windows::Storage::Streams::{Buffer, DataReader, IBuffer, IInputStream, InputStreamOptions, UnicodeEncoding};
-use windows::Web::Http::{HttpClient, HttpCompletionOption, HttpResponseMessage, HttpStringContent};
+use windows::Web::Http::Filters::{HttpBaseProtocolFilter, HttpCacheReadBehavior, HttpCacheWriteBehavior};
+use windows::Web::Http::{HttpClient, HttpCompletionOption, HttpMethod, HttpRequestMessage, HttpResponseMessage, HttpStringContent};
 
 /// Names a kind of program only. Nothing about this PC or its owner is ever sent.
 const AGENT: &str = "desktop-client/1.0";
 
 fn client() -> Res<HttpClient> {
-    let c = HttpClient::new().map_err(err)?;
+    agent(HttpClient::new().map_err(err)?)
+}
+
+/// For answers that change by the minute or belong to one person: never read from the disk cache, never left in it.
+fn private() -> Res<HttpClient> {
+    let f = HttpBaseProtocolFilter::new().map_err(err)?;
+    let c = f.CacheControl().map_err(err)?;
+    c.SetReadBehavior(HttpCacheReadBehavior::NoCache).map_err(err)?;
+    c.SetWriteBehavior(HttpCacheWriteBehavior::NoCache).map_err(err)?;
+    agent(HttpClient::Create(&f).map_err(err)?)
+}
+
+fn agent(c: HttpClient) -> Res<HttpClient> {
     c.DefaultRequestHeaders().and_then(|h| h.UserAgent()).and_then(|a| a.ParseAdd(&HSTRING::from(AGENT))).map_err(err)?;
     Ok(c)
 }
@@ -90,7 +103,35 @@ pub fn post_form(url: &str, fields: &[(&str, &str)]) -> Res<(u16, String)> {
         &HSTRING::from("application/x-www-form-urlencoded"),
     )
     .map_err(err)?;
-    read(client()?.PostAsync(&uri, &body).and_then(|o| o.join()).map_err(err)?)
+    read(private()?.PostAsync(&uri, &body).and_then(|o| o.join()).map_err(err)?)
+}
+
+pub struct Reply {
+    pub code: u16,
+    pub text: String,
+    /// Seconds the server asked to be left alone for.
+    pub wait: Option<u64>,
+}
+
+/// A request on behalf of a signed-in person.
+pub fn send(method: &str, url: &str, bearer: &str, json: Option<&str>) -> Res<Reply> {
+    let uri = Uri::CreateUri(&HSTRING::from(url)).map_err(err)?;
+    let verb = HttpMethod::Create(&HSTRING::from(method)).map_err(err)?;
+    let q = HttpRequestMessage::Create(&verb, &uri).map_err(err)?;
+    let head = q.Headers().map_err(err)?;
+    head.TryAppendWithoutValidation(&HSTRING::from("Authorization"), &HSTRING::from(format!("Bearer {bearer}"))).map_err(err)?;
+    if method != "GET" {
+        let body = HttpStringContent::CreateFromStringWithEncodingAndMediaType(
+            &HSTRING::from(json.unwrap_or("")),
+            UnicodeEncoding::Utf8,
+            &HSTRING::from("application/json"),
+        )
+        .map_err(err)?;
+        q.SetContent(&body).map_err(err)?;
+    }
+    let r = private()?.SendRequestAsync(&q).and_then(|o| o.join()).map_err(err)?;
+    let wait = r.Headers().and_then(|h| h.Lookup(&HSTRING::from("Retry-After"))).ok().and_then(|v| v.to_string().parse().ok());
+    read(r).map(|(code, text)| Reply { code, text, wait })
 }
 
 /// Percent-encodes everything but unreserved characters.

@@ -112,6 +112,7 @@ pub fn closing(app: &AppHandle) {
     app.state::<crate::record::Recorder>().finish();
     let store = app.state::<Store>();
     crate::cursor::release();
+    crate::video_wallpaper::close_all(app);
     for r in [crate::taskbar::release(&store), crate::blocker::release(&store), crate::power::release(&store)] {
         if let Err(e) = r {
             eprintln!("[closing] {e}");

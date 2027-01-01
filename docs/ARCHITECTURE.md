@@ -20,6 +20,10 @@ shape changes. `prefers-reduced-motion` and the in-app switch both turn off trav
 
 ## 2. Process and window model
 
+A video wallpaper is played by a small process of its own (`aura.exe --video-wallpaper`), one per display. Its window is a child of
+`Progman` between the icons (`SHELLDLL_DefView`) and Explorer's wallpaper (`WorkerW`), or of `WorkerW` on older layouts, and is never shown
+if it cannot be placed there. It takes `pause` and `play` on its standard input and ends when that closes, so it cannot outlive AURA.
+
 Changes that must not outlive AURA (the hidden taskbar, the coloured pointer) each have a second small process that waits for
 AURA to end and undoes them if it did not. The pointer is only set for the Windows session, so nothing saved is changed.
 
@@ -67,11 +71,14 @@ what differs from the defaults, so new settings appear without migrations.
 | 1 | Desktop engine | `surfaces.rs`, `monitors.rs`, `shell.rs` | `surfaces/` | 1 |
 | 2 | Theme engine | settings | `theme/` | 1 |
 | 3 | Wallpaper manager | `wallpaper.rs` | `settings/gallery.tsx` | 1 |
+| 3b | Video wallpapers | `video_wallpaper.rs` | `settings/gallery.tsx` | 6 |
+| 3c | Updates | `updates.rs` | `settings/updates.tsx` | 6 |
 | 4 | Widget manager | `store.rs` | `widgets/` | 2 |
 | 5 | Notch engine | `surfaces.rs` | `surfaces/Notch` | 2 |
 | 6 | Dock engine | `dock.rs`, `stack.rs` | `surfaces/Dock`, `surfaces/Stack` | 2 |
 | 7 | Companion engine | `companion.rs` | `surfaces/Companion` | 2 |
 | 8 | Music | `media.rs`, `audio.rs`, `lyrics.rs` | widgets and notch | 2 (Windows media), 3 (volume, lyrics) |
+| 8b | Spotify account | `spotify.rs` | `settings/spotify.tsx`, widget | 6 |
 | 9 | Discord | `discord.rs` | widget and notch | 3 |
 | 10 | Messaging | via 11 | widget, toast surface, notch | 3 |
 | 11 | Notifications | `notifications.rs` | `surfaces/Toasts`, widget, notch | 3 |
@@ -89,6 +96,8 @@ what differs from the defaults, so new settings appear without migrations.
 | Pin to desktop | `WM_WINDOWPOSCHANGING` subclass, `GWLP_HWNDPARENT` = `Progman` |
 | Explorer restart | `TaskbarCreated` message |
 | Wallpaper per monitor | `IDesktopWallpaper` |
+| Video wallpaper | `IMFMediaEngine` with the graphics card's decoder, drawn on a flip-model swap chain |
+| Updates | Tauri's updater. Installers are signed with AURA's own key, and the signature names its version |
 | Foreground, fullscreen, app list changes | `SetWinEventHook` (out of context, event-driven) |
 | App icons, app list | `IShellItemImageFactory`, `shell:AppsFolder` |
 | Media | `GlobalSystemMediaTransportControlsSessionManager` |
@@ -117,7 +126,7 @@ what differs from the defaults, so new settings appear without migrations.
 |---|---|---|
 | Now playing (Spotify, browsers, any player) | Windows media sessions | Nothing |
 | Player volume | Windows audio sessions | Nothing |
-| Spotify library (not built) | Spotify Web API with PKCE | Premium, a Spotify developer client ID and sign-in |
+| Spotify playlists and queue | Spotify Web API with PKCE | Premium, a Spotify developer client ID and sign-in |
 | Synced lyrics | LRCLIB (public, no key) | Opt-in, because it sends track names to a third party |
 | Discord voice | Discord's local RPC over named pipe, sign-in with PKCE | A Discord application ID with Public Client on. No client secret. `rpc.voice.read` is restricted to approved apps and to accounts on the application's tester list, so for personal use you register your own app. A bot cannot supply this. |
 | WhatsApp, Telegram | `UserNotificationListener` reading Windows toasts | Notification access in Windows settings, and the app's desktop version installed. Neither service offers a supported personal desktop-read API. |
