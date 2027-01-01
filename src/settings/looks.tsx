@@ -6,7 +6,7 @@ import { monitors, patch, useRecords, useSettings } from '../lib/store';
 import { Sprite } from '../surfaces/Companion';
 import type { WidgetRow } from '../surfaces/Desktop';
 import { applyTheme } from '../theme/apply';
-import { cssVars, materials, resolve, themes, type Effect, type MaterialKind, type Theme } from '../theme/theme';
+import { cssVars, materials, effectOf, resolve, themes, type Effect, type MaterialKind, type Theme } from '../theme/theme';
 import { Toggle } from '../ui/controls';
 import { addWidget } from '../widgets/add';
 import { Thumb, useLibrary, WallpaperTile } from './gallery';
@@ -138,7 +138,7 @@ export function LooksPage({ go }: { go: (page: string) => void }) {
   const look = resolve(s);
   const [keep, setKeep] = useState(false);
   const lib = useLibrary();
-  const moving = s.desktop.effects && !s.general.reducedMotion ? ((s.desktop.effect as Effect | null) ?? look.theme.effect) : 'none';
+  const moving = s.desktop.effects && !s.general.reducedMotion ? effectOf(s.desktop.effect, s.wallpaper.engine, look) : 'none';
   return (
     <div className="space-y-2.5 pt-5 pb-4">
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-3">

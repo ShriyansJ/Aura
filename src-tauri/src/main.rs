@@ -11,6 +11,7 @@ mod files;
 mod focus;
 mod http;
 mod leftovers;
+mod live_wallpaper;
 mod lyrics;
 mod media;
 mod monitors;
@@ -55,6 +56,9 @@ pub fn settings_changed(app: &AppHandle, before: &Value, after: &Value) -> Res<(
         let new = after["wallpaper"]["engine"].as_str().unwrap_or("");
         if new == "aura" || new == "windows" {
             wallpaper::external_stop(old);
+        }
+        if new == live_wallpaper::ENGINE {
+            live_wallpaper::begin(app);
         }
         wallpaper::forget(app);
         if new != "aura" {
@@ -244,6 +248,7 @@ fn main() {
             wallpaper::wallpaper_remove,
             wallpaper::wallpaper_favourite,
             wallpaper::photos_import,
+            live_wallpaper::live_wallpaper_open,
             wallpaper::external_engines,
             wallpaper::external_list,
             wallpaper::external_thumb,
@@ -405,6 +410,7 @@ fn main() {
                 eprintln!("[cursor] {e}");
             }
             wallpaper::apply_async(&h);
+            live_wallpaper::start(h.clone());
             app.state::<Engine>().request(Job::Reconcile);
             tray(&h)?;
             let quiet = std::env::args().any(|a| a == "--autostart");

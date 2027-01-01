@@ -104,7 +104,7 @@ Each is off until you turn it on in Settings.
 
 ## Install
 
-There is no download yet, so [build it](#build) first and then run `src-tauri/target/release/bundle/nsis/AURA_0.1.0_x64-setup.exe`. It is not code signed, so Windows SmartScreen asks before the first run. No administrator rights are needed.
+Download the installer from the [latest release](https://github.com/ShriyansJ/Aura/releases/latest) and run it, or [build it](#build) yourself. It is not code signed, so Windows SmartScreen asks before the first run. No administrator rights are needed.
 
 Right-click the tray icon to edit the desktop, hide everything, open settings or quit.
 

@@ -122,7 +122,7 @@ what differs from the defaults, so new settings appear without migrations.
 | Discord voice | Discord's local RPC over named pipe, sign-in with PKCE | A Discord application ID with Public Client on. No client secret. `rpc.voice.read` is restricted to approved apps and to accounts on the application's tester list, so for personal use you register your own app. A bot cannot supply this. |
 | WhatsApp, Telegram | `UserNotificationListener` reading Windows toasts | Notification access in Windows settings, and the app's desktop version installed. Neither service offers a supported personal desktop-read API. |
 | Weather | Open-Meteo, no key | A city chosen by the user |
-| Wallpaper Engine | `wallpaper64.exe -control` | Wallpaper Engine installed |
+| Wallpaper Engine | `-control` commands to choose, its `config.json` to follow | Wallpaper Engine installed |
 | Lively | `livelycu` command line | Lively installed |
 
 ## 6. Database

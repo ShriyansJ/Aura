@@ -124,6 +124,11 @@ export interface Look {
   frame: string;
 }
 
+/** What moves over the wallpaper. A live wallpaper already moves, so the look adds nothing to it unless asked to. */
+export function effectOf(chosen: unknown, engine: string, look: Look): Effect {
+  return (chosen as Effect | null) ?? (engine === 'wallpaper-engine' || engine === 'lively' ? 'none' : look.theme.effect);
+}
+
 export function resolve(s: Pick<Settings, 'theme' | 'appearance' | 'material'>): Look {
   const theme = themeOf(s.theme);
   const kind: MaterialKind = s.material.kind in materials ? s.material.kind : theme.material;

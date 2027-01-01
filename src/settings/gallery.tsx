@@ -93,22 +93,49 @@ export function Wallpapers() {
   const [q, setQ] = useState('');
   const [tag, setTag] = useState('all');
   const [ext, setExt] = useState<External[] | null>(null);
-  useEffect(() => void call<External[]>('external_list').then(setExt, report), []);
+  const [has, setHas] = useState<{ wallpaperEngine: boolean; lively: boolean } | null>(null);
+  // Read again on return, since it may have been installed or given new wallpapers meanwhile.
+  useEffect(() => {
+    const read = () => {
+      call<External[]>('external_list').then(setExt, report);
+      call<{ wallpaperEngine: boolean; lively: boolean }>('external_engines').then(setHas, report);
+    };
+    read();
+    addEventListener('focus', read);
+    return () => removeEventListener('focus', read);
+  }, []);
+  const we = base.engine === 'wallpaper-engine';
 
   const tags = ['all', 'favourites', ...new Set(list.flatMap((w) => w.tags))];
   const seen = list.filter((w) => (tag === 'all' || (tag === 'favourites' ? w.favourite : w.tags.includes(tag))) && `${w.title} ${w.tags.join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const live = ext && ext.length > 0 && (
+      <Group title="Live wallpapers on this PC" note="From Wallpaper Engine and Lively. They keep drawing the desktop, and AURA's widgets sit on top.">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 pt-3">
+          {ext.map((e) => (
+            <button key={e.file} onClick={() => run('external_apply', { file: e.file })} className="text-left">
+              {e.preview ? <Thumb id={e.file} cmd="external_thumb" arg="file" className={`aspect-video rounded-lg ${base.external?.file === e.file && base.engine === e.engine ? 'shadow-[0_0_0_2px_rgb(var(--accent))]' : ''}`} /> : <div className="aspect-video rounded-lg bg-fill2" />}
+              <div className="mt-1 truncate text-[0.78rem]">{e.title}</div>
+            </button>
+          ))}
+        </div>
+      </Group>
+    );
   return (
     <>
       <Group>
         {all.length > 1 && <Line name="Change wallpaper on"><Segmented label="Display" value={target} options={[{ id: 'every', name: 'Every display' }, ...all.map((m) => ({ id: m.key, name: m.name }))]} onChange={setTarget} /></Line>}
-        <Line name="Drawn by" about={base.engine === 'windows' ? 'AURA leaves your Windows wallpaper alone and matches its glass to it.' : base.engine === 'aura' ? undefined : `${base.external?.title ?? 'An external engine'} is showing. The glass samples its preview image.`}>
-          <Segmented label="Engine" value={base.engine === 'aura' || base.engine === 'windows' ? base.engine : 'external'} options={[{ id: 'aura', name: 'AURA' }, { id: 'windows', name: 'Windows' }, ...(base.engine !== 'aura' && base.engine !== 'windows' ? [{ id: 'external', name: base.engine === 'lively' ? 'Lively' : 'Wallpaper Engine' }] : [])]} onChange={(engine) => engine !== 'external' && patch({ wallpaper: { engine } })} />
+        <Line name="Drawn by" about={we ? (has?.wallpaperEngine === false ? 'Wallpaper Engine is not installed any more, so your Windows wallpaper shows.' : `${base.external?.title ? `${base.external.title} is showing. ` : ''}AURA follows whatever you choose in Wallpaper Engine.`) : base.engine === 'windows' ? 'AURA leaves your Windows wallpaper alone and matches its glass to it.' : base.engine === 'aura' ? undefined : `${base.external?.title ?? 'An external engine'} is showing. The glass samples its preview image.`}>
+          <Segmented label="Engine" value={base.engine} options={[{ id: 'aura', name: 'AURA' }, { id: 'windows', name: 'Windows' }, ...(has?.wallpaperEngine || we ? [{ id: 'wallpaper-engine', name: 'Wallpaper Engine' }] : []), ...(base.engine === 'lively' ? [{ id: 'lively', name: 'Lively' }] : [])]} onChange={(engine) => patch({ wallpaper: { engine } })} />
         </Line>
-        <Line name="Fit" about={{ fill: 'Covers the screen from the centre.', fit: 'Shows the whole picture over a blurred copy.', crop: 'Covers the screen from a point you choose.' }[cfg.fit as string]}>
+        {has && (has.wallpaperEngine
+          ? <Line name="Wallpaper Engine" about="Get more wallpapers and change how they look there."><button className="btn" onClick={() => run('live_wallpaper_open')}>Open it</button></Line>
+          : <Line name="Wallpaper Engine" about="Moving wallpapers from the Steam Workshop. Once it is installed, AURA can follow it."><button className="btn" onClick={() => run('live_wallpaper_open')}>Install from Steam</button></Line>)}
+        {base.engine === 'aura' && <Line name="Fit" about={{ fill: 'Covers the screen from the centre.', fit: 'Shows the whole picture over a blurred copy.', crop: 'Covers the screen from a point you choose.' }[cfg.fit as string]}>
           <Segmented label="Fit" value={cfg.fit} options={[{ id: 'fill', name: 'Fill' }, { id: 'fit', name: 'Fit' }, { id: 'crop', name: 'Crop' }]} onChange={(fit) => set({ fit })} />
-        </Line>
-        {cfg.fit === 'crop' && current && <Crop id={current} cfg={cfg} set={set} />}
+        </Line>}
+        {base.engine === 'aura' && cfg.fit === 'crop' && current && <Crop id={current} cfg={cfg} set={set} />}
       </Group>
+      {we && live}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <label className="relative w-56"><MagnifyingGlass className="absolute top-2.25 left-2.5 text-dim" /><input className="field !pl-8" aria-label="Search wallpapers" placeholder="Search wallpapers" value={q} onChange={(e) => setQ(e.target.value)} /></label>
         <button className="btn" onClick={() => void lib.add().catch(report)}><DownloadSimple /> Import</button>
@@ -118,18 +145,7 @@ export function Wallpapers() {
       <div className="grid grid-cols-[repeat(auto-fill,minmax(212px,1fr))] gap-4">
         {seen.map((w) => <WallpaperTile key={w.id} w={w} lib={lib} />)}
       </div>
-      {ext && ext.length > 0 && (
-        <Group title="Live wallpapers on this PC" note="From Wallpaper Engine and Lively. They keep drawing the desktop, and AURA's widgets sit on top.">
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 pt-3">
-            {ext.map((e) => (
-              <button key={e.file} onClick={() => run('external_apply', { file: e.file })} className="text-left">
-                {e.preview ? <Thumb id={e.file} cmd="external_thumb" arg="file" className={`aspect-video rounded-lg ${base.external?.file === e.file && base.engine === e.engine ? 'shadow-[0_0_0_2px_rgb(var(--accent))]' : ''}`} /> : <div className="aspect-video rounded-lg bg-fill2" />}
-                <div className="mt-1 truncate text-[0.78rem]">{e.title}</div>
-              </button>
-            ))}
-          </div>
-        </Group>
-      )}
+      {!we && live}
     </>
   );
 }

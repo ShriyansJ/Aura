@@ -3,6 +3,7 @@
 //! The chosen image is composed at each monitor's exact pixel size and set as the real Windows wallpaper.
 //! Surfaces draw the same file behind their glass, so the two always line up.
 
+use crate::live_wallpaper;
 use crate::monitors::{self, hash, wide, Monitor};
 use crate::store::{err, Res, Store};
 use image::{imageops, DynamicImage, GenericImageView, RgbImage};
@@ -458,30 +459,11 @@ pub fn photos_import(app: AppHandle, paths: Vec<String>) -> Res<Vec<String>> {
 
 #[derive(Serialize)]
 pub struct External {
-    engine: &'static str,
-    title: String,
-    file: String,
-    preview: Option<String>,
-    kind: String,
-}
-
-fn steam_libraries() -> Vec<PathBuf> {
-    let Some(steam) = crate::system::reg_read(r"Software\Valve\Steam", "SteamPath") else { return vec![] };
-    let root = PathBuf::from(steam);
-    let mut v = vec![root.clone()];
-    if let Ok(t) = std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")) {
-        v.extend(
-            t.lines()
-                .filter_map(|l| l.trim().strip_prefix("\"path\""))
-                .map(|p| PathBuf::from(p.trim().trim_matches('"').replace("\\\\", "\\"))),
-        );
-    }
-    v.dedup();
-    v
-}
-
-fn engine_exe() -> Option<PathBuf> {
-    steam_libraries().into_iter().map(|l| l.join("steamapps/common/wallpaper_engine/wallpaper64.exe")).find(|p| p.is_file())
+    pub engine: &'static str,
+    pub title: String,
+    pub file: String,
+    pub preview: Option<String>,
+    pub kind: String,
 }
 
 fn lively_exe() -> Option<PathBuf> {
@@ -494,17 +476,18 @@ fn lively_exe() -> Option<PathBuf> {
 
 #[tauri::command(async)]
 pub fn external_engines() -> Value {
-    json!({ "wallpaperEngine": engine_exe().is_some(), "lively": lively_exe().is_some() })
+    json!({ "wallpaperEngine": live_wallpaper::program().is_some(), "lively": lively_exe().is_some() })
 }
 
 /// Wallpaper Engine projects and Lively library entries found on this computer.
 #[tauri::command(async)]
 pub fn external_list() -> Vec<External> {
     let mut dirs: Vec<(&'static str, PathBuf)> = vec![];
-    for l in steam_libraries() {
-        dirs.push(("wallpaper-engine", l.join("steamapps/workshop/content/431960")));
+    // Uninstalling leaves some of its wallpapers behind, which nothing could show.
+    for l in live_wallpaper::program().map(|_| live_wallpaper::steam_libraries()).unwrap_or_default() {
+        dirs.push((live_wallpaper::ENGINE, l.join("steamapps/workshop/content/431960")));
         for s in ["myprojects", "defaultprojects"] {
-            dirs.push(("wallpaper-engine", l.join("steamapps/common/wallpaper_engine/projects").join(s)));
+            dirs.push((live_wallpaper::ENGINE, l.join("steamapps/common/wallpaper_engine/projects").join(s)));
         }
     }
     if let Ok(l) = std::env::var("LOCALAPPDATA") {
@@ -549,14 +532,14 @@ pub fn external_thumb(app: AppHandle, file: String) -> Res<String> {
 #[tauri::command(async)]
 pub fn external_apply(app: AppHandle, file: String) -> Res<()> {
     let e = external_list().into_iter().find(|e| e.file == file).ok_or("That wallpaper is no longer installed.")?;
-    let (exe, args) = match e.engine {
-        "lively" => (lively_exe().ok_or("Lively's command line tool was not found.")?, vec!["setwp", "--file", &e.file]),
-        _ => (
-            engine_exe().ok_or("Wallpaper Engine was not found.")?,
-            vec!["-control", "openWallpaper", "-file", &e.file],
-        ),
-    };
-    std::process::Command::new(exe).args(args).spawn().map_err(err)?;
+    if e.engine == live_wallpaper::ENGINE {
+        live_wallpaper::show(&e.file)?;
+    } else {
+        let exe = lively_exe().ok_or("Lively's command line tool was not found.")?;
+        if !hands_off() {
+            std::process::Command::new(exe).args(["setwp", "--file", &e.file]).spawn().map_err(err)?;
+        }
+    }
     let store = app.state::<Store>();
     let before = store.settings();
     let after = store.patch(&json!({"wallpaper": {"engine": e.engine, "external": {"file": e.file, "title": e.title, "preview": e.preview}}}))?;
@@ -565,13 +548,14 @@ pub fn external_apply(app: AppHandle, file: String) -> Res<()> {
 
 /// Stops the external engine's wallpaper when the user switches back to AURA's own.
 pub fn external_stop(engine: &str) {
-    let job = match engine {
-        "wallpaper-engine" => engine_exe().map(|e| (e, vec!["-control", "closeWallpaper"])),
-        "lively" => lively_exe().map(|e| (e, vec!["closewp", "--monitor", "-1"])),
-        _ => None,
-    };
-    if let Some((exe, args)) = job {
-        let _ = std::process::Command::new(exe).args(args).spawn();
+    match engine {
+        live_wallpaper::ENGINE => live_wallpaper::close(),
+        "lively" if !hands_off() => {
+            if let Some(exe) = lively_exe() {
+                let _ = std::process::Command::new(exe).args(["closewp", "--monitor", "-1"]).spawn();
+            }
+        }
+        _ => {}
     }
 }
 

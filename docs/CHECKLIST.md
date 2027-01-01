@@ -52,7 +52,8 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 | Coloured mouse pointer | Partial | The arrow and the hand. Lasts while AURA runs, and the Windows pointers are never changed. Drawing them is tested; handing them to Windows was not, because that would change the pointer of whoever is using the PC |
 | Movement over any wallpaper: calm, rain, snow, fog, fireflies, petals | Done | Drawn over the picture. The picture itself stays still |
 | Glass over other apps | Partial | Shows frosted wallpaper, as Windows 11 Mica does, not the app behind |
-| Wallpaper Engine and Lively | Untested | No Wallpaper Engine items are installed here, and Lively is not installed |
+| Wallpaper Engine: AURA follows what it shows, and can choose for it | Partial | Tested against a made-up Steam folder, since the program itself is not installed here. Starting it quietly uses a switch its own help does not mention. The glass is made from the wallpaper's preview picture. With several displays the first one is followed, and a playlist only when Wallpaper Engine saves its settings |
+| Lively | Untested | Not installed here |
 | Video wallpapers drawn by AURA | Not built | It has to sit behind the desktop icons, which can only be checked on the real desktop |
 
 ## Notch, dock, companion

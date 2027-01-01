@@ -5,7 +5,7 @@ import { open, save } from '@tauri-apps/plugin-dialog';
 import { PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import { boot, call, fileUrl, report, run } from '../lib/bridge';
 import { monitors, patch, useEvent, useRecords, useSettings } from '../lib/store';
-import { resolve, themes, type DisplayFace } from '../theme/theme';
+import { effectOf, resolve, themes, type DisplayFace } from '../theme/theme';
 import { Segmented, Toggle } from '../ui/controls';
 import { Frame } from '../ui/Frame';
 import { Tools } from './tools';
@@ -98,7 +98,7 @@ function DesktopPage() {
   const s = useSettings();
   const b = bind('desktop', s);
   const all = monitors.use();
-  const fx = s.desktop.effect ?? resolve(s).theme.effect;
+  const fx = effectOf(s.desktop.effect, s.wallpaper.engine, resolve(s));
   return (
     <>
       <Group>

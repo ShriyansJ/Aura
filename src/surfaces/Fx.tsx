@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { editing, moduleFor, shell, useMonitor, useSettings } from '../lib/store';
-import { type Effect } from '../theme/theme';
+import { effectOf, type Effect } from '../theme/theme';
 import { useLook } from '../theme/useLook';
 
 interface P {
@@ -39,7 +39,7 @@ export default function Fx() {
   const sh = shell.use();
   const edit = editing.use();
   const ref = useRef<HTMLCanvasElement>(null);
-  const kind: Effect = (cfg.effect as Effect | null) ?? look.theme.effect;
+  const kind: Effect = effectOf(cfg.effect, s.wallpaper.engine, look);
   const paused = edit || (s.performance.pauseWhenCovered && sh.covered.includes(m.id));
   const fps = s.performance.effectsFps;
 

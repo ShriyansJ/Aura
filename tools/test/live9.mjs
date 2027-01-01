@@ -1,0 +1,44 @@
+// The link with Wallpaper Engine, against a made-up Steam folder. Nothing is started: commands are only noted.
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { surfaces, sleep } from './cdp.mjs';
+const [out] = process.argv.slice(2);
+const { desktop } = await surfaces();
+let fail = 0;
+const ok = (n, g, x = '') => { if (!g) fail++; console.log(g ? 'ok  ' : 'FAIL', n, g ? '' : x); };
+const invoke = (c, a = {}) => desktop.js(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(c)}, ${JSON.stringify(a)})`);
+const set = (patch) => invoke('settings_patch', { patch });
+const until = async (f, ms = 6000) => { const t = Date.now(); let v; while (Date.now() - t < ms) { v = await f(); if (v) return v; await sleep(80); } return v; };
+const root = `${process.cwd().replaceAll('\\', '/')}/tools/out/steam`; const we = `${root}/steamapps/common/wallpaper_engine`; const shop = `${root}/steamapps/workshop/content/431960`;
+rmSync(root, { recursive: true, force: true }); mkdirSync(we, { recursive: true });
+const make = (id, title, pic, file) => { mkdirSync(`${shop}/${id}`, { recursive: true }); copyFileSync(`src-tauri/resources/wallpapers/${pic}.jpg`, `${shop}/${id}/preview.jpg`); writeFileSync(`${shop}/${id}/project.json`, JSON.stringify({ title, preview: 'preview.jpg', type: 'scene', file })); writeFileSync(`${shop}/${id}/${file}`, ''); };
+make(1, 'Test Rain', 'neon-rain', 'scene.pkg'); make(2, 'Test Space', 'deep-space', 'a.mp4');
+const choose = (file) => writeFileSync(`${we}/config.json`, JSON.stringify({ '?installdirectory': '', [process.env.USERNAME]: { general: { wallpaperconfig: { layout: 0, selectedwallpapers: file ? { Monitor0: { file } } : {} } } } }));
+const wall = async () => (await invoke('settings_get')).wallpaper;
+const glass = async () => Object.values(await invoke('wallpaper_current'))[0];
+const before = (await wall()).engine;
+try {
+  ok('leftovers without the program are not offered', !(await invoke('external_engines')).wallpaperEngine && !(await invoke('external_list')).some((e) => e.engine === 'wallpaper-engine'));
+  await invoke('settings_open', { page: 'wallpapers' }); const win = await until(async () => (await surfaces()).settings); const text = () => win.js('document.body.innerText');
+  ok('settings offer to install it', await until(async () => /Install from Steam/.test(await text())), (await text()).slice(0, 300));
+  await invoke('held_back'); await win.js(`[...document.querySelectorAll('button')].find(b=>b.innerText==='Install from Steam').click()`); ok('through Steam', await until(async () => (await invoke('held_back')).includes('install wallpaper engine')));
+  writeFileSync(`${we}/wallpaper64.exe`, ''); choose(`${shop}/1/scene.pkg`); await win.js(`dispatchEvent(new Event('focus'))`);
+  ok('once installed it can be chosen', await until(() => win.js(`[...document.querySelectorAll('button,[role=radio]')].some(b=>b.innerText==='Wallpaper Engine')`)));
+  await win.js(`[...document.querySelectorAll('button,[role=radio]')].find(b=>b.innerText==='Wallpaper Engine').click()`);
+  ok('it is followed', await until(async () => { const w = await wall(); return w.engine === 'wallpaper-engine' && w.external?.title === 'Test Rain'; }), JSON.stringify(await wall()));
+  const one = await until(async () => { const g = await glass(); return g?.id === 'external:wallpaper-engine' && g; }); ok('the glass is made from its picture', !!one);
+  choose(`${shop}/2/a.mp4`); ok('a change made in Wallpaper Engine is noticed', await until(async () => (await wall()).external?.title === 'Test Space'));
+  ok('and the glass follows', await until(async () => (await glass()).file !== one.file)); await sleep(700);
+  ok('settings name what is showing', /Test Space is showing/.test(await text())); await win.shot(`${out}/we.png`, false);
+  choose(`${shop}/3/scene.pkg`); await sleep(2600); ok('one still downloading is waited for', (await wall()).external?.title === 'Test Space'); make(3, 'Test Late', 'sakura-dreams', 'scene.pkg'); ok('and taken over once it is there', await until(async () => (await wall()).external?.title === 'Test Late'));
+  choose(`${shop}/2/a.mp4`); await until(async () => (await wall()).external?.title === 'Test Space');
+  writeFileSync(`${we}/config.json`, '{"half'); await sleep(2600); ok('a half-written file changes nothing', (await wall()).external?.title === 'Test Space'); choose(`${shop}/2/a.mp4`);
+  await invoke('held_back'); const pick = (await invoke('external_list')).find((e) => e.title === 'Test Rain'); await invoke('external_apply', { file: pick.file });
+  ok('choosing in AURA asks Wallpaper Engine to show it', (await invoke('held_back')).includes('wallpaper engine openWallpaper') && (await wall()).external.title === 'Test Rain');
+  await set({ wallpaper: { engine: 'aura' } }); ok("AURA's own wallpaper returns", await until(async () => !(await glass()).id.startsWith('external')) && (await invoke('held_back')).includes('wallpaper engine closeWallpaper'));
+  choose(`${shop}/2/a.mp4`); await sleep(2600); ok('and it is no longer followed', (await wall()).external.title === 'Test Rain');
+  choose(null); await set({ wallpaper: { engine: 'wallpaper-engine' } }); ok('coming back shows the last one again', await until(async () => (await invoke('held_back')).includes('wallpaper engine openWallpaper')));
+  if (win.logs.length) ok('settings console clean', false, win.logs[0].slice(0, 300));
+  await win.js(`document.querySelector('[aria-label="Close"]').click()`).catch(() => {});
+} catch (e) { ok('threw', false, e.message.slice(0, 300)); }
+await set({ wallpaper: { engine: before, external: null } }); rmSync(root, { recursive: true, force: true });
+console.log(fail ? `${fail} failed` : 'all passed'); process.exit(0);
