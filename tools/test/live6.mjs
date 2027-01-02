@@ -45,11 +45,14 @@ await sect('quick', async () => {
   await p.press(button('Night light'));
   ok('night light leads to Windows', await asked(/ms-settings:nightlight/));
   if (await p.js(`!!${button('Performance')}`)) {
+    // A PC that is on high performance already has nothing to raise, so there the plan must be left alone.
+    const high = /8c5e7fda/.test(execFileSync('powercfg', ['/getactivescheme'], { encoding: 'utf8' }));
+    const plan = async (name, re) => { if (!high) return ok(name, await asked(re)); await sleep(700); const h = await held(); ok(`${name} (on high already, left alone)`, !h.some((x) => /power plan/.test(x)), h); };
     await p.press(button('Performance'));
-    ok('performance mode raises the power plan', await asked(/power plan: high performance/));
+    await plan('performance mode raises the power plan', /power plan: high performance/);
     ok('and says so', await until(async () => /Full power/.test(await text(p))), await text(p));
     await p.press(button('Performance'));
-    ok('and lowers it again', await asked(/power plan: as before/));
+    await plan('and lowers it again', /power plan: as before/);
     ok('the old plan is not kept once restored', !(await invoke('quick_get')).power.active);
   } else console.log('   no high performance plan on this PC');
   if (await p.js(`!!${button('Wi-Fi')}`)) { await p.press(button('Wi-Fi')); ok('Wi-Fi switch is sent', await asked(/radio wifi (true|false)/)); }
