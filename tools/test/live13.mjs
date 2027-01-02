@@ -1,4 +1,4 @@
-// Feeding the cat by hand, and gravity. Usage: node live13.mjs <dir> [feed|gravity|dock]
+// Feeding the cat by hand, and gravity. Usage: node live13.mjs <dir> [feed|gravity|float|dock]
 import { writeFileSync } from 'node:fs';
 import { surfaces, sleep } from './cdp.mjs';
 const [out, only] = process.argv.slice(2);
@@ -12,7 +12,7 @@ const sect = async (n, f) => { if (only && only !== n) return; const t = Date.no
 const text = (w) => w.js('document.body.innerText');
 const today = await desktop.js(`(()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())})()`);
 const keep = await invoke('settings_get'); const logs = [];
-await set({ general: { hideTaskbar: false }, dock: { edge: 'bottom', hideMaximised: true, autoHide: false, enabled: true }, companion: { enabled: true, wander: false, pos: null, followCursor: false, speech: true, size: 3, naps: false } });
+await set({ general: { hideTaskbar: false }, dock: { edge: 'bottom', hideMaximised: true, autoHide: false, enabled: true }, companion: { enabled: true, gravity: true, wander: false, pos: null, followCursor: false, speech: true, size: 3, naps: false } });
 const m = (await invoke('monitors_list'))[0]; const reset = () => set({ monitors: { [m.key]: { companion: null } } }); await reset(); await sleep(500); const [wx, wy, ww, wh] = m.work; const floor = wy + wh;
 /** The cat's middle and feet. */
 const cat = async () => { const p = await invoke('companion_spot', {}, companion); return { x: p.x + 130 * m.scale, y: p.y + 290 * m.scale, dock: p.dock }; };
@@ -74,6 +74,21 @@ await sect('feed', async () => {
   ok('picked up on its way it still gets to its food', await until(async () => (await anim()) === 'eat', 9000), await anim()); await until(async () => /Thank you/.test(await text(companion)), 14000); ok('and that counts too', await until(async () => (await meals()) === before + 2), await meals());
   const errors = [...companion.logs, ...w.logs, ...w2.logs, ...w3.logs, ...dock.logs]; ok('without errors', !errors.length, JSON.stringify(errors).slice(0, 400));
 });
+await sect('float', async () => {
+  // Without gravity it stays wherever it is put. Switched in the settings, as a person would.
+  await reset(); await at(level); await invoke('settings_open', { page: 'companion' }); const win = await until(async () => (await surfaces()).settings); await sleep(1100);
+  const chip = (n) => win.js(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Gravity');if(${n})b.click();return b.ariaPressed})()`);
+  ok('Gravity is on at first', (await chip(0)) === 'true'); await win.shot(`${out}/gravity.png`, false); await chip(1); ok('and can be turned off', await until(async () => (await chip(0)) === 'false' && (await invoke('settings_get')).companion.gravity === false));
+  await sleep(500); ok('turning it off moves nothing', Math.abs((await cat()).y - level) <= 3, JSON.stringify(await cat()));
+  await carry(-300, -400); await sleep(250); await letGo(); const up = await cat(); await sleep(1800); ok('it hangs where it was let go', Math.abs((await cat()).y - up.y) < 3 && up.y < level - 380, JSON.stringify([up, await cat()]));
+  await invoke('surfaces_reconcile'); await sleep(900); ok('also after a restart of its window', Math.abs((await cat()).y - up.y) < 3 && Math.abs((await cat()).x - up.x) < 3, JSON.stringify([up, await cat()]));
+  await companion.press('[role=button]', 'right'); const w = await meal(); await sleep(400); await w.press('[data-food="kibble"]');
+  ok('it still comes down to eat', await until(async () => (await anim()) === 'eat' && Math.min(Math.abs((await cat()).y - floor), Math.abs((await cat()).y - level)) <= 3, 12000), JSON.stringify([await anim(), await cat()]));
+  ok('and goes back up', await until(async () => Math.abs((await cat()).y - up.y) <= 4, 20000), JSON.stringify([up, await cat()])); await sleep(500);
+  await chip(1); ok('with gravity back it falls', await until(async () => { const y = (await cat()).y; return Math.abs(y - floor) <= 3 || Math.abs(y - level) <= 3; }), JSON.stringify(await cat()));
+  await sleep(700); const low = await cat(); await chip(1); await sleep(900); ok('and does not jump back up when it is off again', Math.abs((await cat()).y - low.y) <= 3, JSON.stringify([low, await cat()]));
+  await chip(1); if (win.logs.length) ok('settings console clean', false, win.logs[0].slice(0, 300)); await win.js(`document.querySelector('[aria-label="Close"]').click()`).catch(() => {});
+});
 await sect('dock', async () => {
   // The dock goes while the bowl stands on it.
   await reset(); await at(level); await sleep(500); await companion.press('[role=button]', 'right'); const w = await meal(); await sleep(400); await w.press('[data-food="kibble"]');
@@ -82,5 +97,5 @@ await sect('dock', async () => {
   await set({ dock: { enabled: false } }); ok('without the dock the cat eats on the floor', await until(async () => (await anim()) === 'eat' && Math.abs((await cat()).y - floor) <= 3, 9000), JSON.stringify([await anim(), await cat()]));
   await until(async () => /Thank you/.test(await text(companion)), 12000); await set({ dock: { enabled: true } }); ok('and hops up again with it', !!(await at(level)), JSON.stringify(await cat()));
 });
-await set({ general: { hideTaskbar: keep.general.hideTaskbar }, dock: { autoHide: keep.dock.autoHide, hideMaximised: keep.dock.hideMaximised }, monitors: { [m.key]: { companion: null } }, companion: { wander: keep.companion.wander, naps: keep.companion.naps, frequency: keep.companion.frequency, size: keep.companion.size, speech: keep.companion.speech, pos: null } });
+await set({ general: { hideTaskbar: keep.general.hideTaskbar }, dock: { autoHide: keep.dock.autoHide, hideMaximised: keep.dock.hideMaximised }, monitors: { [m.key]: { companion: null } }, companion: { gravity: true, wander: keep.companion.wander, naps: keep.companion.naps, frequency: keep.companion.frequency, size: keep.companion.size, speech: keep.companion.speech, pos: null } });
 console.log(fail ? `${fail} failed` : 'all passed'); process.exit(0);

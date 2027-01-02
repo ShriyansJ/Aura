@@ -52,7 +52,9 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 | Coloured mouse pointer | Partial | The arrow and the hand. Lasts while AURA runs, and the Windows pointers are never changed. Drawing them is tested; handing them to Windows was not, because that would change the pointer of whoever is using the PC |
 | Movement over any wallpaper: calm, rain, snow, fog, fireflies, petals | Done | Drawn over the picture or video |
 | Glass over other apps | Partial | Shows frosted wallpaper, as Windows 11 Mica does, not the app behind |
-| Wallpaper Engine: AURA follows what it shows, and can choose for it | Partial | Tested against a made-up Steam folder, since the program itself is not installed here. Starting it quietly uses a switch its own help does not mention. The glass is made from the wallpaper's preview picture. With several displays the first one is followed, and a playlist only when Wallpaper Engine saves its settings |
+| Wallpaper Engine: AURA follows what it shows, and can choose for it | Partial | Changes are tested against a made-up Steam folder, never by switching a real wallpaper. Starting it quietly uses a switch its own help does not mention. With several displays the first one is followed, and a playlist only when Wallpaper Engine saves its settings |
+| Glass takes its colours from the live wallpaper | Done | By itself, a few seconds after the wallpaper changes, first from its preview and within about twelve seconds from the real picture. A look chosen by hand counts until the next change, and Colours on the Looks page turns it off. Tested with a picture in place of the real desktop; reading the real one was checked by hand on one PC |
+| See-through glass on widgets, dock and windows | Done | The desktop shows through, out of focus, with its light parts held back. Text contrast is worked out for white, yellow and green pictures in a test. With a live wallpaper it is a still, taken again every minute if the picture has moved |
 | Lively | Untested | Not installed here |
 | Video wallpapers drawn by AURA | Done | MP4, M4V, MOV, WebM, MKV and WMV that Windows can decode. Checked on the real desktop: behind the icons, in front of the Windows wallpaper, and gone without a trace afterwards. No sound. The glass shows a still picture of the video. Two displays are untested |
 
@@ -71,12 +73,13 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 | Dock: drop a file to pin it | Done | Tested with a made-up drop |
 | Dock: folders that open above it | Done | The first 60 files, newest first or by name. Dragging a file out with the real mouse was not tried |
 | Dock: how many notifications are waiting | Done | Counts what Windows passes on, which can differ from the number inside the app. Needs notifications turned on |
+| Dock: a bell beside the date with everything apps have sent | Done | Grouped by app, with open, dismiss, clear and do not disturb. Do not disturb holds back AURA's pop-ups only, not the banners Windows shows. Tested with made-up apps on all four edges |
 | Dock: icons only, without the bar behind them | Done | Settings, Dock |
 | Windows taskbar hidden while AURA runs | Done | Comes back when AURA closes, and a second small process brings it back if AURA crashes. The tray goes with it |
 | 15 cats: walk, sit, nap, work, celebrate, drag, pet, feed, follow | Done | |
 | Dock: date and time, opening a month with your plans | Done | Tasks can be ticked off there. Adding a plan is done in the planner, because the dock never takes the keyboard |
 | Feeding by hand: choose a food, drag it anywhere, and the cat comes to eat it | Done | From the notch, the Cat page, or a right-click on the cat. Tested with made-up dragging on one display |
-| Gravity for the cat: it drops when let go, lands on the floor or the dock, and never stands in the air | Done | Only the dock and the bottom of the screen hold it, not the edges of windows |
+| Gravity for the cat: it drops when let go, lands on the floor or the dock, and never stands in the air | Done | Can be turned off in the Cat settings, and then it stays where it is put. Only the dock and the bottom of the screen hold it, not the edges of windows |
 | The cat eats properly: sniffs, empties the bowl, licks, washes its face | Done | Also stretches after a nap, grooms, and plays with its toy |
 | Food, toys, beds and clothes that unlock with time | Done | 16 things over about seven weeks of normal use. The counting of minutes is tested in the database, not by waiting |
 | The cat says who messaged | Done | Needs notifications. Windows does not pass on the sender's photo, so initials are shown |

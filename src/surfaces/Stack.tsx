@@ -3,6 +3,7 @@ import { ArrowSquareOut, File as FileIcon, Folder, SortAscending, X } from '@pho
 import { call, fileUrl, report, run } from '../lib/bridge';
 import { patch } from '../lib/store';
 import { bytes } from '../lib/time';
+import { Pop, upright } from './Pop';
 
 export interface Folded {
   files: { name: string; dir: boolean; size: number; at: number }[];
@@ -33,9 +34,7 @@ export function Stack({ id, title, first, sort, at, edge, offset, close }: { id:
     void call<Folded | null>('stack_list', { id, sort }).then((l) => live && l && setList(l), report);
     return () => void (live = false);
   }, [sort]);
-  const vertical = edge === 'left' || edge === 'right';
-  const H = Math.min(vertical ? 420 : innerHeight - offset - 10, 62 + Math.max(1, Math.ceil(list.files.length / 4)) * 96 + (list.total > list.files.length ? 30 : 0));
-  const pos = vertical ? { top: Math.max(8, Math.min(innerHeight - H - 8, at - H / 2)), [edge]: offset } : { left: Math.max(8, Math.min(innerWidth - W - 8, at - W / 2)), [edge]: offset };
+  const H = Math.min(upright(edge) ? 420 : innerHeight - offset - 10, 62 + Math.max(1, Math.ceil(list.files.length / 4)) * 96 + (list.total > list.files.length ? 30 : 0));
   const open = (name: string, reveal = false) => {
     run('stack_open', { id, name, reveal });
     close();
@@ -45,8 +44,7 @@ export function Stack({ id, title, first, sort, at, edge, offset, close }: { id:
     close();
   };
   return (
-    <section aria-label={title} className="absolute" style={{ ...pos, width: W, height: H } as any} onPointerDown={(v) => v.stopPropagation()}>
-      <div className="rise flex size-full flex-col rounded-(--radius) bg-tint p-2 shadow-xl shadow-black/40">
+    <Pop name={title} at={at} edge={edge} offset={offset} close={close} w={W} h={H} className="flex-col p-2">
         <header className="flex flex-none items-center gap-1 pb-1 pl-2">
           <h2 className="min-w-0 flex-1 truncate text-[0.86rem]">{title}</h2>
           <button className="flex items-center gap-1 rounded-full px-2 py-1 text-[0.74rem] text-dim hover:bg-fill hover:text-ink" onClick={() => patch({ dock: { stackSort: sort === 'name' ? 'new' : 'name' } })}>
@@ -81,7 +79,6 @@ export function Stack({ id, title, first, sort, at, edge, offset, close }: { id:
           <p className="grid flex-1 place-items-center text-[0.82rem] text-dim">This folder is empty.</p>
         )}
         {list.total > list.files.length && <button className="flex-none rounded-lg py-1.5 text-[0.76rem] text-dim hover:bg-fill hover:text-ink" onClick={all}>{(list.total - list.files.length).toLocaleString()} more in File Explorer</button>}
-      </div>
-    </section>
+    </Pop>
   );
 }

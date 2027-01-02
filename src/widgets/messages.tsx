@@ -9,7 +9,7 @@ import { Empty, Head } from './parts';
 import type { WidgetProps } from './registry';
 
 /** What to say when nothing can be shown yet, or null when notifications are flowing. */
-function Setup({ what }: { what: string }) {
+export function Setup({ what }: { what: string }) {
   const on = useSettings().notifications.enabled;
   const may = access.use();
   if (!on)
@@ -29,7 +29,7 @@ function Setup({ what }: { what: string }) {
     );
   return null;
 }
-const blocked = (on: boolean, may: string) => !on || ['denied', 'unavailable', 'unspecified'].includes(may);
+export const blocked = (on: boolean, may: string) => !on || ['denied', 'unavailable', 'unspecified'].includes(may);
 
 function Row({ n, more, now, onOpen, onRemove }: { n: Note; more?: number; now: Date; onOpen: () => void; onRemove: () => void }) {
   return (

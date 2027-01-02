@@ -39,13 +39,15 @@ export interface MaterialDef {
   name: string;
   about: string;
   base: Material;
+  /** Lets most of the picture through, with its light parts held back so text stays readable. */
+  clear?: boolean;
   hue?: [string, number];
   edge?: string;
   wash?: string;
   glow?: string;
 }
 export const materials: Record<MaterialKind, MaterialDef> = {
-  frosted: { name: 'Glass', about: 'Heavy blur, medium tint', base: m(0.52, 24, 1.35, 1, 0.5, 0.5) },
+  frosted: { name: 'Glass', about: 'See-through, and out of focus', base: m(0.24, 15, 1.5, 1, 0.5, 0.5), clear: true },
   clear: {
     name: 'Crystal', about: 'Clear, with a bright double rim', base: m(0.52, 9, 1.25, 1, 0.75, 0.4),
     edge: 'linear-gradient(165deg, rgb(255 255 255 / calc(var(--g-border) * 1.05)), rgb(255 255 255 / calc(var(--g-border) * 0.4)) 40%, rgb(255 255 255 / calc(var(--g-border) * 0.8)))',
@@ -122,26 +124,49 @@ export interface Look {
   clock: ClockStyle;
   /** Windows stay dark whatever the panels are made of. */
   frame: string;
+  /** Whether the light parts of the picture are held back behind the panels. */
+  held: boolean;
 }
+
+/** What the engine knows about the picture behind the glass. */
+export interface Paper {
+  tint: string;
+  accent: string;
+  accent2: string;
+}
+type Chosen = Pick<Settings, 'theme' | 'appearance' | 'material'> & { wallpaper?: Settings['wallpaper'] };
+export const isLive = (engine?: string) => engine === 'wallpaper-engine' || engine === 'lively';
+/** Whether the colours come from a live wallpaper. A look chosen by hand counts until the wallpaper changes. */
+export const followsPaper = (s: Chosen) => isLive(s.wallpaper?.engine) && s.appearance.follow && s.appearance.chosenFor !== ((s.wallpaper?.external as any)?.file ?? '');
+
+/** The lightest a picture gets behind glass, and the curve of lightness that brings it there. Dark parts stay as they are. */
+export const LIGHTEST = 0.42;
+export const hold = (v: number) => v / Math.sqrt(1 + v * v * (1 / LIGHTEST ** 2 - 1));
+/** How much of a window is its own colour. The rest is the picture. */
+export const FRAME = 0.24;
 
 /** What moves over the wallpaper. A live wallpaper already moves, so the look adds nothing to it unless asked to. */
 export function effectOf(chosen: unknown, engine: string, look: Look): Effect {
-  return (chosen as Effect | null) ?? (engine === 'wallpaper-engine' || engine === 'lively' ? 'none' : look.theme.effect);
+  return (chosen as Effect | null) ?? (isLive(engine) ? 'none' : look.theme.effect);
 }
 
-export function resolve(s: Pick<Settings, 'theme' | 'appearance' | 'material'>): Look {
+export function resolve(s: Chosen, paper?: Paper): Look {
   const theme = themeOf(s.theme);
   const kind: MaterialKind = s.material.kind in materials ? s.material.kind : theme.material;
   const def = materials[kind];
   const material = { ...def.base };
-  for (const k of Object.keys(material) as (keyof Material)[]) if (typeof s.material[k] === 'number') material[k] = s.material[k];
-  const base = hex(theme.tint);
+  const own = paper && followsPaper(s) ? paper : theme;
+  const base = hex(own.tint);
   const tint = def.hue ? mix(base, hex(def.hue[0]), def.hue[1]) : base;
   const light = luminance(tint) > 0.3;
-  const wanted = hex(theme.text);
-  const text = contrast(wanted, tint) >= 7 ? wanted : mix(light ? [0, 0, 0] : [255, 255, 255], hex(theme.accent), 0.08);
-  const pick = /^#[0-9a-f]{6}$/i.test(s.appearance.accent ?? '') ? hex(s.appearance.accent) : hex(theme.accent);
+  const held = !!def.clear && !light;
+  if (def.clear && light) [material.opacity, material.saturation] = [materials.light.base.opacity, 1.3];
+  for (const k of Object.keys(material) as (keyof Material)[]) if (typeof s.material[k] === 'number') material[k] = s.material[k];
+  const wanted = own === theme ? hex(theme.text) : mix([255, 255, 255], hex(own.accent), 0.06);
+  const text = contrast(wanted, tint) >= 7 ? wanted : mix(light ? [0, 0, 0] : [255, 255, 255], hex(own.accent), 0.08);
+  const pick = /^#[0-9a-f]{6}$/i.test(s.appearance.accent ?? '') ? hex(s.appearance.accent) : hex(own.accent);
   const accent = legible(pick, tint, 3.2);
+  const frame = light ? tint : mix(base, [0, 0, 0], 0.5);
   return {
     theme,
     kind,
@@ -149,13 +174,14 @@ export function resolve(s: Pick<Settings, 'theme' | 'appearance' | 'material'>):
     tint: toHex(tint),
     text: toHex(text),
     accent: toHex(accent),
-    accent2: toHex(legible(hex(theme.accent2), tint, 3)),
+    accent2: toHex(legible(hex(own.accent2), tint, 3)),
     onAccent: contrast([255, 255, 255], accent) > contrast([18, 12, 24], accent) ? '#ffffff' : '#120c18',
     light,
     radius: s.appearance.radius ?? theme.radius,
     display: s.appearance.display ?? 'lexend',
     clock: s.appearance.clock ?? (kind === 'metallic' ? 'chrome' : 'dots'),
-    frame: toHex(light ? tint : mix(base, [0, 0, 0], 0.5)),
+    frame: toHex(frame),
+    held,
   };
 }
 
@@ -168,6 +194,8 @@ export function cssVars(l: Look): Record<string, string> {
     '--accent': rgb(l.accent),
     '--accent2': rgb(l.accent2),
     '--on-accent': l.onAccent,
+    '--f-cover': String(FRAME),
+    '--g-hold': l.held ? 'url(#hold)' : 'brightness(1)',
     '--radius': `${l.radius}px`,
     '--g-opacity': String(g.opacity),
     '--g-blur': `${g.blur}px`,

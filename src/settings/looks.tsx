@@ -5,7 +5,8 @@ import { report } from '../lib/bridge';
 import { monitors, patch, useRecords, useSettings } from '../lib/store';
 import type { WidgetRow } from '../surfaces/Desktop';
 import { applyTheme } from '../theme/apply';
-import { cssVars, materials, effectOf, resolve, themes, type Effect, type MaterialKind, type Theme } from '../theme/theme';
+import { usePaper } from '../theme/useLook';
+import { cssVars, effectOf, followsPaper, isLive, materials, resolve, themes, type Effect, type MaterialKind, type Theme } from '../theme/theme';
 import { Toggle } from '../ui/controls';
 import { Sprite } from '../ui/Sprite';
 import { addWidget } from '../widgets/add';
@@ -60,7 +61,7 @@ function Looks({ keep }: { keep: boolean }) {
     // Runs off the right-hand side of the window.
     <div className="relative -ml-3.5" style={{ marginRight: 'min(-2.5rem, calc((100% - 100vw) / 2))' }}>
       <div ref={ref} onScroll={look} role="group" aria-label="Looks" className="flex snap-x scroll-px-2 gap-4 overflow-x-auto px-1.5 py-2 [scrollbar-width:none]">
-        {themes.map((t) => <LookCard key={t.id} t={t} on={s.theme === t.id} pick={() => applyTheme(t, keep)} />)}
+        {themes.map((t) => <LookCard key={t.id} t={t} on={s.theme === t.id && !followsPaper(s)} pick={() => applyTheme(t, keep)} />)}
         <i className="w-6 flex-none" />
       </div>
       {!end.left && <button className="icon-btn absolute top-1/2 left-2 !size-9 -translate-y-1/2 !bg-black/70 !text-white" aria-label="Earlier looks" onClick={() => go(-1)}><CaretLeft weight="bold" /></button>}
@@ -135,7 +136,8 @@ function OnDesktop() {
 
 export function LooksPage({ go }: { go: (page: string) => void }) {
   const s = useSettings();
-  const look = resolve(s);
+  const paper = usePaper();
+  const look = resolve(s, paper);
   const [keep, setKeep] = useState(false);
   const lib = useLibrary();
   const moving = s.desktop.effects && !s.general.reducedMotion ? effectOf(s.desktop.effect, s.wallpaper.engine, look) : 'none';
@@ -151,9 +153,15 @@ export function LooksPage({ go }: { go: (page: string) => void }) {
       <Looks keep={keep} />
       <Row name="Material" one>
         {MATERIALS.map((k) => (
-          <button key={k} role="radio" aria-checked={look.kind === k} title={materials[k].about} data-material={k} onClick={() => patch({ material: { kind: k, ...pure } })} style={cssVars(resolve({ ...s, material: { ...s.material, ...pure, kind: k } })) as any} className="mat h-11 min-w-21 flex-1 px-2 text-[0.82rem] font-[450] text-ink">{materials[k].name}</button>
+          <button key={k} role="radio" aria-checked={look.kind === k} title={materials[k].about} data-material={k} onClick={() => patch({ material: { kind: k, ...pure } })} style={cssVars(resolve({ ...s, material: { ...s.material, ...pure, kind: k } }, paper)) as any} className="mat h-11 min-w-21 flex-1 px-2 text-[0.82rem] font-[450] text-ink">{materials[k].name}</button>
         ))}
       </Row>
+      {isLive(s.wallpaper.engine) && (
+        <Row name="Colours" one>
+          <Pill one on={followsPaper(s)} act={() => patch({ appearance: { follow: true, chosenFor: null, accent: null } })} title="Changes with your live wallpaper">From my wallpaper</Pill>
+          <Pill one on={!followsPaper(s)} act={() => patch({ appearance: { follow: false } })}>From the look</Pill>
+        </Row>
+      )}
       <OnDesktop />
       <Pointers />
       <Row name="Wallpapers">

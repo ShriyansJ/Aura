@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Bell, CaretLeft, CaretRight, CheckCircle, Circle } from '@phosphor-icons/react';
 import { run } from '../lib/bridge';
 import { COLORS, inOrder, type Plan } from '../lib/plan';
 import { useRecords, useSettings } from '../lib/store';
+import { Pop, type Opened, upright } from './Pop';
 import { addDays, clock, day, daysBetween, parseDay, startOfWeek } from '../lib/time';
 
 const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(undefined, o).format(d);
 
 /** The month above the dock's clock, and what is planned on the day chosen in it. */
-export function Month({ now, at, edge, offset, close }: { now: Date; at: number; edge: string; offset: number; close: () => void }) {
+export function Month({ now, at, edge, offset, close }: Opened & { now: Date }) {
   const { hour24 } = useSettings().general;
   const { rows, put } = useRecords<Plan>('plan');
   const today = day(now);
@@ -19,11 +20,6 @@ export function Month({ now, at, edge, offset, close }: { now: Date; at: number;
     setSel(day(d));
     setFirst(new Date(d.getFullYear(), d.getMonth(), 1));
   };
-  useEffect(() => {
-    const k = (v: KeyboardEvent) => v.key === 'Escape' && close();
-    addEventListener('keydown', k);
-    return () => removeEventListener('keydown', k);
-  }, []);
   const from = startOfWeek(first);
   const weeks = Math.ceil((daysBetween(from, new Date(first.getFullYear(), first.getMonth() + 1, 0)) + 1) / 7);
   const plans = Map.groupBy(rows ?? [], (r) => r.day);
@@ -35,12 +31,10 @@ export function Month({ now, at, edge, offset, close }: { now: Date; at: number;
     return `${c.h}:${c.m}${c.suffix && ` ${c.suffix}`}`;
   };
   // Beside a dock at the side there is less width, so the day goes below the month.
-  const vertical = edge === 'left' || edge === 'right';
+  const vertical = upright(edge);
   const [W, H] = vertical ? [304, 540] : [536, 332];
-  const pos = vertical ? { top: Math.max(8, Math.min(innerHeight - H - 8, at - H / 2)), [edge]: offset } : { left: Math.max(8, Math.min(innerWidth - W - 8, at - W / 2)), [edge]: offset };
   return (
-    <section aria-label="Calendar" className="absolute" style={{ ...pos, width: W, height: H } as any} onPointerDown={(v) => v.stopPropagation()}>
-      <div className={`rise flex size-full ${vertical ? 'flex-col' : ''} rounded-(--radius) bg-tint shadow-xl shadow-black/40`}>
+    <Pop name="Calendar" at={at} edge={edge} offset={offset} close={close} w={W} h={H} className={vertical ? 'flex-col' : ''}>
         <div className={`flex flex-none flex-col p-4 ${vertical ? 'h-[19.5rem]' : 'w-[19rem]'}`}>
           <header className="flex items-center">
             <h2 className="flex-1 pl-2 text-[0.95rem]">{fmt(first, { month: 'long', year: 'numeric' })}</h2>
@@ -79,7 +73,6 @@ export function Month({ now, at, edge, offset, close }: { now: Date; at: number;
           </ul>
           <button className="btn mt-2 w-full" onClick={() => { run('tool_open', { id: 'planner', arg: { day: sel } }); close(); }}>Open planner</button>
         </div>
-      </div>
-    </section>
+    </Pop>
   );
 }

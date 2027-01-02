@@ -5,7 +5,7 @@ import { adapt, arrange, overlaps, settle, stretch } from './lib/layout';
 import { lineAt, parseLrc } from './lib/lrc';
 import { clock, daysBetween, duration, moonLight, moonName, moonPhase, nextPhase } from './lib/time';
 import { conversations } from './lib/messages';
-import { contrast, hex, materials, resolve, themes } from './theme/theme';
+import { contrast, followsPaper, FRAME, hex, hold, LIGHTEST, materials, resolve, themes, type Paper } from './theme/theme';
 
 const look = (theme: string, kind: any = null) => resolve({ theme, appearance: defaults.appearance, material: { ...defaults.material, kind } } as any);
 
@@ -100,5 +100,32 @@ describe('messages', () => {
   it('groups by person, newest first, and counts what is unread', () => {
     const c = conversations([n(4, 'Ann'), n(3, 'Bo', { read: true }), n(2, 'Ann', { read: true }), n(1, 'Ann'), n(0, 'News', { message: false })]);
     expect(c.map((x) => [x.latest.title, x.latest.body, x.ids.length, x.unread, x.latest.read])).toEqual([['Ann', 'b4', 3, 2, false], ['Bo', 'b3', 1, 0, true]]);
+  });
+});
+
+describe('glass over a live wallpaper', () => {
+  const paper = (o: Partial<Paper> = {}): Paper => ({ tint: '#212121', accent: '#dedede', accent2: '#adadad', ...o });
+  const s = (file: string, a: object = {}, kind: any = 'frosted') => ({ theme: 'snowfall', appearance: { ...defaults.appearance, ...a }, material: { ...defaults.material, kind }, wallpaper: { ...defaults.wallpaper, engine: 'wallpaper-engine', external: { file } } }) as any;
+  it('takes its colours from the wallpaper until a look is chosen for it', () => {
+    expect(resolve(s('a'), paper()).tint).toBe('#212121');
+    expect(resolve(s('a', { chosenFor: 'a' }), paper()).tint).toBe(themes.find((t) => t.id === 'snowfall')!.tint);
+    expect(followsPaper(s('b', { chosenFor: 'a' }))).toBe(true);
+    expect(followsPaper(s('b', { follow: false }))).toBe(false);
+    expect(followsPaper({ ...s('a'), wallpaper: { ...defaults.wallpaper, engine: 'aura' } } as any)).toBe(false);
+  });
+  it('shows the picture, and still carries white text over its lightest parts', () => {
+    expect([0, 0.1, 0.5, 1].map((v) => +hold(v).toFixed(2))).toEqual([0, 0.1, 0.34, LIGHTEST]);
+    for (const tint of ['#212121', '#12203a', '#3a1020']) for (const light of [[1, 1, 1], [1, 0.9, 0.5], [0.6, 1, 0.9]]) {
+      const l = resolve(s('a'), paper({ tint }));
+      const was = light[0] * 0.213 + light[1] * 0.715 + light[2] * 0.072; const grey = hold(was); const kept = light.map((v) => v * grey / was);
+      const over = (cover: number, own: string) => hex(own).map((c, i) => c * cover + 255 * Math.max(0, grey + (kept[i] - grey) * l.material.saturation) * (1 - cover)) as [number, number, number];
+      expect(l.held && l.material.opacity).toBeLessThanOrEqual(0.3);
+      expect(contrast(hex(l.text), over(l.material.opacity, l.tint))).toBeGreaterThanOrEqual(6);
+      expect(contrast(hex(l.text), over(FRAME, l.frame))).toBeGreaterThanOrEqual(6.5);
+    }
+  });
+  it('leaves your own sliders alone', () => {
+    const own = s('a'); own.material.opacity = 0.8;
+    expect(resolve(own, paper()).material.opacity).toBe(0.8);
   });
 });

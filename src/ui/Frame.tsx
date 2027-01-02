@@ -6,6 +6,9 @@ import { flush, monitors, wallpapers } from '../lib/store';
 import { hex } from '../theme/theme';
 import { useLook } from '../theme/useLook';
 
+/** How far the picture reaches past the window, so its blurred edge is never seen. */
+const SPILL = 60;
+
 /** AURA's ordinary window: glass over the desktop picture, with its own title bar. `bar` sits in the title bar. */
 export function Frame({ title, bar, children, beforeClose }: { title?: string; bar?: ReactNode; children: ReactNode; beforeClose?: () => Promise<void> }) {
   const look = useLook();
@@ -29,7 +32,7 @@ export function Frame({ title, bar, children, beforeClose }: { title?: string; b
   }, []);
   const m = all.find((m) => pos.x + 40 >= m.x && pos.x + 40 < m.x + m.w && pos.y + 40 >= m.y && pos.y + 40 < m.y + m.h) ?? all.find((m) => m.primary);
   const file = m && papers[m.id]?.file;
-  const back = m && file ? { backgroundImage: `url("${fileUrl(file)}")`, backgroundSize: `${m.w / m.scale}px ${m.h / m.scale}px`, backgroundPosition: `${-(pos.x - m.x) / m.scale}px ${-(pos.y - m.y) / m.scale}px` } : undefined;
+  const back = m && file ? { backgroundImage: `url("${fileUrl(file)}")`, backgroundSize: `${m.w / m.scale}px ${m.h / m.scale}px`, backgroundPosition: `${SPILL - (pos.x - m.x) / m.scale}px ${SPILL - (pos.y - m.y) / m.scale}px` } : undefined;
 
   // Changes are sent in small batches, so make sure the last one is saved before the window goes.
   useEffect(() => {
@@ -42,7 +45,7 @@ export function Frame({ title, bar, children, beforeClose }: { title?: string; b
 
   return (
     <div className="relative isolate flex h-full flex-col overflow-hidden bg-tint" style={{ '--tint': hex(look.frame).join(' ') } as CSSProperties}>
-      <div className="absolute inset-0 -z-10" style={{ ...back, filter: 'blur(40px) saturate(1.3)', transform: 'scale(1.06)' }} />
+      <div className="frame-back absolute -z-10" style={{ ...back, inset: -SPILL }} />
       <div className="frame-tint absolute inset-0 -z-10" />
       <div data-tauri-drag-region className={`z-20 flex h-13 flex-none items-center ${title === undefined ? 'pointer-events-none absolute inset-x-0 top-0' : 'pl-5'}`}>
         {title !== undefined && <h1 className="display pointer-events-none mr-4 flex-none text-[0.98rem]">{title}</h1>}

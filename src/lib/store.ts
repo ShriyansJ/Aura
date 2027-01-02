@@ -1,3 +1,4 @@
+import type { Paper } from '../theme/theme';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import defaults from '../../shared/defaults.json';
 import { boot, call, on, report, run, type Monitor } from './bridge';
@@ -79,7 +80,7 @@ export function useMonitor(): Monitor {
   return all.find((m) => m.id === boot.monitor?.id) ?? boot.monitor ?? all[0];
 }
 
-export const wallpapers = remote<Record<string, { id: string; file: string }>>({}, () => call('wallpaper_current'), 'wallpaper:changed');
+export const wallpapers = remote<Record<string, { id: string; file: string; colours?: Paper }>>({}, () => call('wallpaper_current'), 'wallpaper:changed');
 export const shell = remote<{ fullscreen: string | null; covered: string[] }>({ fullscreen: null, covered: [] }, () => call('shell_state'), 'shell:state');
 export const editing = remote(false, () => call<boolean>('desktop_editing'), 'edit:changed');
 

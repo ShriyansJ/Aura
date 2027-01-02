@@ -162,6 +162,7 @@ export function Notifications() {
           </Group>
           <Group title="Privacy and quiet">
             {b.toggle('preview', 'Show what was written', 'Off hides the text for every app, and it is not saved.')}
+            {b.toggle('quiet', 'Do not disturb', 'Holds every pop-up back until you turn it off. They wait under the bell on the dock, and priority apps still get through.')}
             {b.toggle('quietFocus', 'Hold back during focus sessions', 'Only priority apps get through.')}
             {b.pick('keepDays', 'Keep history for', [{ id: 1, name: 'A day' }, { id: 7, name: 'A week' }, { id: 30, name: 'A month' }] as any)}
           </Group>

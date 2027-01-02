@@ -42,7 +42,7 @@ await sect('stacks', async () => {
   await sleep(500); await dock.shot(`${out}/stack.png`);
   await dock.press(button('Newest first'));
   ok('sorting by name puts folders first', await until(async () => (await section())?.files[0] === 'Inner'), await section());
-  ok('and is remembered', (await invoke('settings_get')).dock.stackSort === 'name');
+  ok('and is remembered', await until(async () => (await invoke('settings_get')).dock.stackSort === 'name'));
   await dock.press(icon('Stack Test')); await sleep(400);
   ok('a second click closes it', !(await section()));
   await dock.press(icon('Stack Test')); await until(section);

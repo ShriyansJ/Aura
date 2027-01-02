@@ -3,6 +3,7 @@
 //! The chosen image is composed at each monitor's exact pixel size and set as the real Windows wallpaper.
 //! Surfaces draw the same file behind their glass, so the two always line up.
 
+use crate::backdrop::{self, Colours};
 use crate::live_wallpaper;
 use crate::monitors::{self, hash, wide, Monitor};
 use crate::store::{err, Res, Store};
@@ -26,6 +27,18 @@ const THEMES: &str = include_str!("../../shared/themes.json");
 pub struct Applied {
     pub id: String,
     pub file: String,
+    pub colours: Colours,
+}
+
+/// Worked out once for each picture.
+fn colours_of(file: &Path) -> Res<Colours> {
+    static KNOWN: Mutex<Option<HashMap<PathBuf, Colours>>> = Mutex::new(None);
+    if let Some(c) = KNOWN.lock().as_ref().and_then(|k| k.get(file)) {
+        return Ok(c.clone());
+    }
+    let c = backdrop::colours(&open_image(file)?.to_rgb8());
+    KNOWN.lock().get_or_insert_default().insert(file.into(), c.clone());
+    Ok(c)
 }
 
 #[derive(Default)]
@@ -274,7 +287,7 @@ fn windows_current(key: &str) -> Option<String> {
     }
 }
 
-fn apply(app: &AppHandle) -> Res<()> {
+pub fn apply(app: &AppHandle) -> Res<()> {
     let state = app.state::<Wallpapers>();
     let ticket = state.generation.fetch_add(1, Ordering::SeqCst) + 1;
     let _one = state.lock.lock();
@@ -304,7 +317,7 @@ fn apply(app: &AppHandle) -> Res<()> {
                     let size = image::image_dimensions(&picture).map_err(err)?;
                     films.push((m.id.clone(), video::spec(&m, &film, size, &cfg)));
                 }
-                let next = Applied { id, file: file.to_string_lossy().into() };
+                let next = Applied { id, colours: colours_of(&file)?, file: file.to_string_lossy().into() };
                 if !hands_off() && state.applied.lock().get(&m.id) != Some(&next) {
                     unsafe {
                         let dw: IDesktopWallpaper =
@@ -316,7 +329,11 @@ fn apply(app: &AppHandle) -> Res<()> {
                 }
                 return Ok(next);
             }
-            // Another program draws the desktop. Sample its preview, or the static wallpaper, for the glass.
+            let id = format!("external:{engine}");
+            if let Some((file, colours)) = cfg["external"]["file"].as_str().filter(|_| engine != "windows").and_then(|f| backdrop::shot(&m.id, f)) {
+                return Ok(Applied { id, colours, file: file.to_string_lossy().into() });
+            }
+            // Another program draws the desktop, and there is no picture of it yet. Sample its preview, or the static wallpaper, for the glass.
             let path = cfg["external"]["preview"]
                 .as_str()
                 .filter(|p| engine != "windows" && Path::new(p).is_file())
@@ -324,7 +341,7 @@ fn apply(app: &AppHandle) -> Res<()> {
                 .or_else(|| windows_current(&m.key))
                 .ok_or("There is no wallpaper to sample.")?;
             let file = composed(app, &m, &path, Path::new(&path), &json!({"fit": "fill"}))?;
-            Ok(Applied { id: format!("external:{engine}"), file: file.to_string_lossy().into() })
+            Ok(Applied { id, colours: colours_of(&file)?, file: file.to_string_lossy().into() })
         })();
         match result {
             Ok(a) => {

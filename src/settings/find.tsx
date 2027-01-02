@@ -241,7 +241,7 @@ export function Find({ pages, go }: { pages: { id: string; name: string; place: 
           e.preventDefault();
           keys.current(e.key);
         }}
-        className="h-9 w-full rounded-full bg-tint pr-9 pl-9 ring-1 ring-line outline-none focus:ring-accent"
+        className="h-9 w-full rounded-full bg-tint/45 backdrop-blur-xl pr-9 pl-9 ring-1 ring-line outline-none focus:ring-accent"
       />
       {text && <button className="icon-btn sm absolute top-1.25 right-1.5" aria-label="Clear search" onClick={() => { setText(''); input.current?.focus(); }}><X size={13} /></button>}
       {open && <div className="rise absolute top-11 right-0 w-[min(32rem,60vw)] overflow-hidden rounded-2xl bg-tint shadow-2xl ring-1 shadow-black/50 ring-line"><Results q={q} pages={pages} go={go} close={close} keys={keys} /></div>}

@@ -5,6 +5,7 @@ import { call, fileUrl, report, run } from '../lib/bridge';
 import { monitors, patch, useSettings } from '../lib/store';
 import { Glass } from '../theme/Glass';
 import { cssVars, materials, resolve, themes, type MaterialKind } from '../theme/theme';
+import { usePaper } from '../theme/useLook';
 import { Segmented } from '../ui/controls';
 import { bind, Group, Line, pct, px } from './parts';
 
@@ -178,7 +179,8 @@ function Crop({ id, cfg, set }: { id: string; cfg: any; set: (c: Record<string, 
 
 export function Materials() {
   const s = useSettings();
-  const look = resolve(s);
+  const paper = usePaper();
+  const look = resolve(s, paper);
   const b = bind('material', s);
   const g = look.material;
   const changed = Object.entries(s.material).some(([k, v]) => k !== 'kind' && v !== null);
@@ -186,7 +188,7 @@ export function Materials() {
     <>
       <div className="mb-6 grid grid-cols-3 gap-3">
         {(Object.keys(materials) as MaterialKind[]).map((k) => {
-          const l = resolve({ ...s, material: { ...s.material, kind: k, opacity: null, blur: null, saturation: null, brightness: null, border: null, shadow: null } });
+          const l = resolve({ ...s, material: { ...s.material, kind: k, opacity: null, blur: null, saturation: null, brightness: null, border: null, shadow: null } }, paper);
           return (
             <button key={k} aria-pressed={look.kind === k} data-material={k} onClick={() => patch({ material: { kind: k, opacity: null, blur: null, saturation: null, brightness: null, border: null, shadow: null } })} style={cssVars(l) as any} className={`relative grid h-27 place-items-center overflow-hidden rounded-xl text-ink ${look.kind === k ? 'shadow-[0_0_0_2.5px_rgb(var(--accent))]' : 'hover:shadow-[0_0_0_2px_rgb(var(--text)/.5)]'}`}>
               <div className="absolute inset-0"><Thumb id={look.theme.wallpaper} className="size-full" /></div>

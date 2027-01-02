@@ -167,8 +167,12 @@ pub fn start(app: AppHandle) {
     begin(&app);
     std::thread::spawn(move || {
         let mut seen = None;
+        let mut watch = crate::backdrop::Watch::default();
         loop {
             std::thread::sleep(Duration::from_secs(2));
+            if let Err(e) = watch.tick(&app) {
+                eprintln!("[backdrop] {e}");
+            }
             if !following(&app) {
                 seen = None;
                 continue;

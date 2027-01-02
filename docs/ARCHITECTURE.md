@@ -73,9 +73,10 @@ what differs from the defaults, so new settings appear without migrations.
 | 3 | Wallpaper manager | `wallpaper.rs` | `settings/gallery.tsx` | 1 |
 | 3b | Video wallpapers | `video_wallpaper.rs` | `settings/gallery.tsx` | 6 |
 | 3c | Updates | `updates.rs` | `settings/updates.tsx` | 6 |
+| 3d | The picture and colours behind the glass while another program draws the desktop | `backdrop.rs` | `theme/theme.ts`, `theme/useLook.ts` | 6 |
 | 4 | Widget manager | `store.rs` | `widgets/` | 2 |
 | 5 | Notch engine | `surfaces.rs` | `surfaces/Notch` | 2 |
-| 6 | Dock engine | `dock.rs`, `homes.rs`, `stack.rs` | `surfaces/Dock`, `surfaces/Stack` | 2 |
+| 6 | Dock engine | `dock.rs`, `homes.rs`, `stack.rs` | `surfaces/Dock`, `surfaces/Stack`, `surfaces/Month`, `surfaces/Hub`, all three in `surfaces/Pop` | 2 |
 | 7 | Companion engine | `companion.rs` | `surfaces/Companion` | 2 |
 | 7a | Feeding and gravity | `companion.rs` | `surfaces/Meal`, `lib/route.ts` | 7 |
 | 7b | Time together and unlocks | `bond.rs` | `lib/bond.ts`, `settings/cat.tsx` | 7 |

@@ -123,8 +123,8 @@ pub fn geometry(kind: Kind, m: &Monitor, cfg: &Value) -> Rect {
             Rect { x: (centre - w / 2).clamp(m.x, m.x + m.w - w), y: m.y, w, h }
         }
         Kind::Dock => {
-            // Room for magnified icons, tooltips, the context menu and an open folder.
-            let depth = px(num("iconSize", 38.0) * num("magnify", 1.3) + 400.0, s);
+            // Room for magnified icons, tooltips, the context menu, and a folder or the notifications.
+            let depth = px(num("iconSize", 38.0) * num("magnify", 1.3) + 500.0, s);
             match cfg["edge"].as_str().unwrap_or("bottom") {
                 "left" => Rect { x: wx, y: wy, w: depth.min(ww), h: wh },
                 "right" => Rect { x: wx + ww - depth.min(ww), y: wy, w: depth.min(ww), h: wh },
@@ -149,8 +149,8 @@ pub fn geometry(kind: Kind, m: &Monitor, cfg: &Value) -> Rect {
             let at = |k: &str, d: f64| cfg["pos"][k].as_f64().unwrap_or(d).clamp(0.0, 1.0);
             Rect {
                 x: wx + ((ww - w) as f64 * at("x", 0.6)) as i32,
-                // On the dock until it was put down elsewhere, and never in the air. The page corrects it if the dock has changed.
-                y: wy + wh - h - if cfg["pos"].is_null() || cfg["pos"]["up"] == true { px(num("perch", 0.0), s).min(wh - h) } else { 0 },
+                // On the dock until it was put down elsewhere, and in the air only without gravity. The page corrects it if the dock has changed.
+                y: wy + ((wh - h) as f64 * if cfg["gravity"] == false { at("y", 1.0) } else { 1.0 }).round() as i32 - if cfg["pos"].is_null() || cfg["pos"]["up"] == true { px(num("perch", 0.0), s).min(wh - h) } else { 0 },
                 w,
                 h,
             }
@@ -481,6 +481,18 @@ mod tests {
     fn bottom_dock_sits_on_the_work_area() {
         let r = geometry(Kind::Dock, &mon(1.0), &json!({"edge": "bottom"}));
         assert_eq!(r.y + r.h, 100 + 1392);
+    }
+
+    #[test]
+    fn the_cat_hangs_in_the_air_only_without_gravity() {
+        let y = |gravity: bool, pos: Value| geometry(Kind::Companion, &mon(1.0), &json!({"gravity": gravity, "perch": 50.0, "pos": pos})).y;
+        let floor = 100 + 1392 - 290;
+        assert_eq!(y(true, json!({"x": 0.5, "y": 0.5})), floor);
+        assert_eq!(y(false, json!({"x": 0.5, "y": 0.5})), 100 + (1392 - 290) / 2);
+        for gravity in [true, false] {
+            assert_eq!(y(gravity, Value::Null), floor - 50);
+            assert_eq!(y(gravity, json!({"x": 0.5, "y": 1.0, "up": true})), floor - 50);
+        }
     }
 
     #[test]

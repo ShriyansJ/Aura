@@ -259,17 +259,17 @@ fn accept(app: &AppHandle, store: &Store, win: u32, n: &UserNotification, old: b
     Ok(row)
 }
 
-/// Whether something may appear right now, given games, focus sessions and a hidden desktop.
+/// Whether something may appear right now, given games, focus sessions, do not disturb and a hidden desktop.
 fn may_interrupt(app: &AppHandle, store: &Store, priority: bool) -> bool {
     let game = store.flag("/gaming/auto") && shell::shell_state().fullscreen.is_some();
-    let focusing = store.flag("/notifications/quietFocus") && app.state::<Focus>().working();
-    allowed_now(game, store.get("/gaming/notifications").as_str().unwrap_or("hide"), focusing, priority)
+    let quiet = store.flag("/notifications/quiet") || (store.flag("/notifications/quietFocus") && app.state::<Focus>().working());
+    allowed_now(game, store.get("/gaming/notifications").as_str().unwrap_or("hide"), quiet, priority)
         && !surfaces::HIDDEN.load(Ordering::Relaxed)
 }
 
-pub fn allowed_now(game: bool, in_games: &str, focusing: bool, priority: bool) -> bool {
+pub fn allowed_now(game: bool, in_games: &str, quiet: bool, priority: bool) -> bool {
     let game_ok = !game || in_games == "all" || (in_games == "priority" && priority);
-    game_ok && (!focusing || priority)
+    game_ok && (!quiet || priority)
 }
 
 pub fn play(sound: &str) {

@@ -109,6 +109,7 @@ export function CatPage() {
             <div className="flex flex-wrap gap-2">
               <Chip on={c.enabled} act={() => set({ enabled: !c.enabled })}>Lives in my PC</Chip>
               <Chip on={c.followCursor} act={() => set({ followCursor: !c.followCursor })}>Follows my mouse</Chip>
+              <Chip on={c.gravity} act={() => set({ gravity: !c.gravity })}>Gravity</Chip>
               <Chip on={c.naps} act={() => set({ naps: !c.naps })}>Naps</Chip>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -125,7 +126,7 @@ export function CatPage() {
         </div>
       </div>
       <Things name={c.name || cat.name} />
-      <Group title="More" note={`Pick it up and it drops to the bottom of the screen where you let go. Click to pet it, or right-click it to bring out the food, and drag one to the floor. It works while you focus and celebrates when you finish.${c.tells && !s.notifications.enabled ? ' To know who messaged it needs notifications, which are off.' : ''}`}>
+      <Group title="More" note={`${c.gravity ? 'Pick it up and it drops to the bottom of the screen where you let go.' : 'Gravity is off, so it stays wherever you put it, in the air too.'} Click to pet it, or right-click it to bring out the food, and drag one to the floor. It works while you focus and celebrates when you finish.${c.tells && !s.notifications.enabled ? ' To know who messaged it needs notifications, which are off.' : ''}`}>
         <MonitorPick module="companion" />
         {b.pick('layer', 'Stays', [{ id: 'top', name: 'Above windows' }, { id: 'desktop', name: 'On the desktop' }])}
         {b.toggle('wander', 'Walks around')}

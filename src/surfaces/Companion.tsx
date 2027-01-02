@@ -227,25 +227,37 @@ export default function Companion() {
       then();
     }, 16);
   };
+  /** Somewhere in the air, where it stays when there is no gravity. */
+  const floats = () => !cfg.gravity && Math.abs(feet().y - groundAt(ground(), feet().x)) > 3;
+  /** Remembers where it is. `up` is on the dock. */
+  const live = (up: boolean) => {
+    const b = bounds();
+    const part = (v: number, from: number, to: number) => (v - from) / Math.max(1, to - from);
+    patch({ monitors: { [m.key]: { companion: { pos: { x: part(spot.current!.x, b.x0, b.x1), y: floats() ? part(spot.current!.y, b.y0, b.y1) : 1, up } } } } });
+  };
   /** Nothing holds it up, or something has come up under it. Returns whether it moves. */
   const settle = async () => {
     await where();
-    if (held.current || walk.current || falling.current || (stands && !span.current)) return false;
+    if (!cfg.gravity || held.current || walk.current || falling.current || (stands && !span.current)) return false;
     const y = groundAt(ground(), feet().x);
     if (Math.abs(feet().y - y) <= 3) return false;
-    fall(y, () => play('idle', 1500));
+    fall(y, () => {
+      play('idle', 1500);
+      // It hung in the air until now, and should not go back up there.
+      if ((cfg.pos?.y ?? 1) < 1) live(y < ground().floor);
+    });
     return true;
   };
   const size = scale * m.scale;
   const half = (innerWidth * m.scale) / 2;
   const reach = (x: number) => Math.max(bounds().x0 + half, Math.min(bounds().x1 + half, x));
-  const walkTo = (x: number, speed: number, then: () => void) => travel(route(feet(), { x, y: groundAt(ground(), x) }, ground(), 14 * size), speed, then);
+  const walkTo = (x: number, speed: number, then: () => void) => (floats() ? travel([{ x, y: feet().y, hop: false }], speed, then) : travel(route(feet(), { x, y: groundAt(ground(), x) }, ground(), 14 * size), speed, then));
   /** A few steps, mostly without leaving the dock or the floor. */
   const wander = (dx: number) => {
     const a = feet();
     const g = ground();
     let x = reach(a.x + dx);
-    if (Math.abs(groundAt(g, x) - a.y) > 3 && Math.random() < 0.7) x = reach(a.x - dx);
+    if (!floats() && Math.abs(groundAt(g, x) - a.y) > 3 && Math.random() < 0.7) x = reach(a.x - dx);
     walkTo(x, 62, () => play('idle', 1500));
   };
   const toBowl = async () => {
@@ -272,7 +284,9 @@ export default function Companion() {
     const h = home.current;
     home.current = null;
     if (!h || cfg.followCursor || held.current || Math.abs(h.y - feet().y) <= 3) return;
-    walkTo(h.x, Math.max(110, Math.min(260, Math.abs(h.x - feet().x) / m.scale / 5)), () => play('idle', 2000));
+    const rest = () => play('idle', 2000);
+    // Back up to where it hung in the air.
+    walkTo(h.x, Math.max(110, Math.min(260, Math.abs(h.x - feet().x) / m.scale / 5)), () => (cfg.gravity || Math.abs(h.y - feet().y) <= 3 ? rest() : hop(h, rest)));
   };
   /** Let go after being carried: it drops, and lives there from now on. */
   const letGo = async () => {
@@ -281,10 +295,9 @@ export default function Companion() {
     const y = groundAt(g, feet().x);
     const done = () => {
       play('idle', 1500);
-      const b = bounds();
-      patch({ monitors: { [m.key]: { companion: { pos: { x: (spot.current!.x - b.x0) / Math.max(1, b.x1 - b.x0), y: 1, up: y < g.floor } } } } });
+      live(!floats() && y < g.floor);
     };
-    if (Math.abs(feet().y - y) > 1) fall(y, done);
+    if (!floats() && Math.abs(feet().y - y) > 1) fall(y, done);
     else done();
   };
   const able = { toBowl, goHome, settle, wander, walkTo, letGo };
@@ -300,7 +313,7 @@ export default function Companion() {
       if (walk.current || falling.current) until.current = 0;
       halt();
     };
-  }, [m, cfg.pos?.x, cfg.pos?.up]);
+  }, [m, cfg.pos?.x, cfg.pos?.y, cfg.pos?.up]);
 
   // When the dock slides away for a maximised program it drops to the floor, and hops back up afterwards.
   useEffect(() => {
@@ -310,7 +323,7 @@ export default function Companion() {
       until.current = 0;
     }
     void act.current.settle().catch(report);
-  }, [stands, top, hidden, m]);
+  }, [stands, top, hidden, cfg.gravity, m]);
 
   // Routine: one decision every second at most, and none at all while hidden.
   useEffect(() => {
@@ -331,7 +344,11 @@ export default function Companion() {
       if (cfg.followCursor && !busy) {
         const p = await where();
         const cx = p.x + (innerWidth * m.scale) / 2;
-        if (Math.abs(p.cx - cx) > 130 * m.scale && Date.now() > until.current - 1200) return act.current.walkTo(reach(p.cx + (p.cx > cx ? -70 : 70) * m.scale), 150, () => play('idle', 1500));
+        const side = (p.cx > cx ? -70 : 70) * m.scale;
+        if (!cfg.gravity) {
+          const foot = p.y + innerHeight * m.scale - 40;
+          if (Math.hypot(p.cx - cx, p.cy - foot) > 170 * m.scale && Date.now() > until.current - 1200) return pace(p.cx + side - half, p.cy - innerHeight * m.scale + 40, 150, () => play('idle', 1500));
+        } else if (Math.abs(p.cx - cx) > 130 * m.scale && Date.now() > until.current - 1200) return act.current.walkTo(reach(p.cx + side), 150, () => play('idle', 1500));
       }
       if (Date.now() < until.current) return;
       if (busy) return setAnim(busy);
@@ -350,7 +367,7 @@ export default function Companion() {
     };
     const t = setInterval(() => void think().catch(report), cfg.followCursor ? 300 : 1000);
     return () => clearInterval(t);
-  }, [hidden, cfg.followCursor, cfg.wander, cfg.frequency, cfg.naps, fit.toy, busy, m, play, stop]);
+  }, [hidden, cfg.followCursor, cfg.gravity, cfg.wander, cfg.frequency, cfg.naps, fit.toy, busy, m, play, stop]);
 
   useEffect(() => {
     if (held.current || waiting.current || bowl.current) return;

@@ -1,16 +1,34 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowSquareOut, Play } from '@phosphor-icons/react';
 import { call, fileUrl, report } from '../lib/bridge';
 import { games, type Game } from '../lib/store';
 import { day, daysBetween, parseDay } from '../lib/time';
 
+/** The last one played comes first, but not while a second click could still land on whatever takes its place. */
+const STEADY = 6000;
+let movesAt = 0;
+
 /** Installed games, read again each time something that shows them comes into view. Null until the first answer. */
 export function useGames(visible = true) {
   const all = games.use();
+  const order = useRef<string[]>([]);
+  const [, again] = useState(0);
+  const wait = movesAt - Date.now();
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => again((n) => n + 1), wait + 20);
+    return () => clearTimeout(t);
+  }, [all]);
   useEffect(() => {
     if (visible) call<Game[]>('games_list').then(games.set, report);
   }, [visible]);
-  return all;
+  if (!all) return all;
+  if (wait <= 0) {
+    order.current = all.map((g) => g.id);
+    return all;
+  }
+  const at = (g: Game) => (order.current.includes(g.id) ? order.current.indexOf(g.id) : Infinity);
+  return [...all].sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
 }
 
 const covers = new Map<string, Promise<{ file: string; icon: boolean }>>();
@@ -64,6 +82,7 @@ export function usePlay(g: Game) {
   const play = () => {
     if (starting) return;
     if (!g.running) set(true);
+    movesAt = Date.now() + STEADY;
     call('game_play', { id: g.id }).catch((e) => { set(false); report(e); });
   };
   return { starting, play };

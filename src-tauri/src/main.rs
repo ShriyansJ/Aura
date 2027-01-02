@@ -6,6 +6,7 @@ mod blocker;
 mod bond;
 mod clipboard;
 mod companion;
+mod backdrop;
 mod cursor;
 mod discord;
 mod dock;

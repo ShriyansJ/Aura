@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppWindow, ArrowSquareOut, CaretUp, Desktop, GearSix, PencilSimple, PushPin, PushPinSlash, SpeakerHigh, WifiHigh, WifiSlash, X } from '@phosphor-icons/react';
+import { AppWindow, ArrowSquareOut, Bell, BellZ, CaretUp, Desktop, GearSix, PencilSimple, PushPin, PushPinSlash, SpeakerHigh, WifiHigh, WifiSlash, X } from '@phosphor-icons/react';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { call, fileUrl, report, run } from '../lib/bridge';
 import { moduleFor, notes, patch, remote, shell, updates, useMonitor, useSettings, type Note } from '../lib/store';
@@ -8,6 +8,7 @@ import { Tile } from '../apps/tools';
 import { Glass, type Anchor } from '../theme/Glass';
 import { useLook } from '../theme/useLook';
 import { useRegion, type Rect } from '../ui/region';
+import { Hub } from './Hub';
 import { Month } from './Month';
 import { Stack, type Folded } from './Stack';
 
@@ -162,11 +163,12 @@ export default function Dock() {
   const [hover, setHover] = useState(false);
   const [menu, setMenu] = useState<{ e: Entry; at: number; files?: Folded } | null>(null);
   /** Where the clock is along the dock, while its calendar is open. */
-  const [month, setMonth] = useState<number | null>(null);
-  const open = !!menu || month !== null;
+  /** What is open above the end of the dock, and where. */
+  const [panel, setPanel] = useState<{ kind: 'month' | 'hub'; at: number } | null>(null);
+  const open = !!menu || !!panel;
   const shut = () => {
     setMenu(null);
-    setMonth(null);
+    setPanel(null);
   };
   // The dock never takes focus, so nothing says when the user has gone elsewhere, except the pointer staying away.
   useEffect(() => {
@@ -228,8 +230,10 @@ export default function Dock() {
   // Once the taskbar has been called back from the dock, the same button sends it away again.
   const [called, setCalled] = useState(false);
   const caret = s.general.hideTaskbar || called;
+  const bell = cfg.showBell;
+  const fresh = s.notifications.enabled ? (all ?? []).filter((n) => !n.read).length : 0;
   const date = new Intl.DateTimeFormat(undefined, vertical ? { day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric', month: 'short' }).format(now);
-  const tray = vertical ? (caret ? 112 : 80) : 148 + date.length * 6 + (caret ? 28 : 0);
+  const tray = (vertical ? (caret ? 112 : 80) : 148 + date.length * 6 + (caret ? 28 : 0)) + (bell ? 32 : 0);
   const long = entries.reduce((a, e) => a + (e.item?.kind === 'separator' ? 13 : cfg.iconSize) + cfg.gap, -cfg.gap) + cfg.padding * 2 + 8 + (cfg.showClock ? tray + cfg.gap : 0);
   useLayoutEffect(() => {
     const [W, H] = [innerWidth, innerHeight];
@@ -340,8 +344,8 @@ export default function Dock() {
     // While away, only the strip along the edge receives the pointer, and the panel is no longer under it.
     <div className={`flex h-full ${place}`} style={{ padding: cfg.margin }} onPointerMove={track} onPointerLeave={out} onClick={edgeClick} onPointerDownCapture={(v) => {
         const icon = (v.target as HTMLElement).closest<HTMLElement>('[data-icon]')?.dataset.icon;
-        const clock = month !== null && (v.target as HTMLElement).closest('[data-clock]');
-        closed.current = clock ? 'clock' : menu?.files && !v.button && icon === menu.e.id ? icon : undefined;
+        const own = panel && (v.target as HTMLElement).closest<HTMLElement>('[data-panel]')?.dataset.panel === panel.kind;
+        closed.current = own ? panel.kind : menu?.files && !v.button && icon === menu.e.id ? icon : undefined;
       }} onPointerDown={() => open && shut()}>
       <Glass
         at={at}
@@ -384,15 +388,16 @@ export default function Dock() {
                 />
               ),
             )}
-            {cfg.showClock && <Tray vertical={vertical} time={`${t.h}:${t.m}`} date={date} open={month !== null} long={tray} onClock={(e) => {
-              if (closed.current === 'clock') return void (closed.current = undefined);
+            {cfg.showClock && <Tray vertical={vertical} time={`${t.h}:${t.m}`} date={date} open={panel?.kind} long={tray} bell={bell ? { count: fresh, quiet: s.notifications.quiet } : undefined} onPanel={(e, kind) => {
+              if (closed.current === kind) return void (closed.current = undefined);
               const r = e.currentTarget.getBoundingClientRect();
-              setMonth(vertical ? r.top + r.height / 2 : r.left + r.width / 2);
+              setPanel({ kind, at: vertical ? r.top + r.height / 2 : r.left + r.width / 2 });
             }} caret={caret ? () => { setCalled(s.general.hideTaskbar); patch({ general: { hideTaskbar: !s.general.hideTaskbar } }); } : undefined} />}
           </div>
         </div>
       </Glass>
-      {month !== null && <Month now={now} at={month} edge={cfg.edge} offset={thick + cfg.margin + 10} close={shut} />}
+      {panel?.kind === 'month' && <Month now={now} at={panel.at} edge={cfg.edge} offset={thick + cfg.margin + 10} close={shut} />}
+      {panel?.kind === 'hub' && <Hub at={panel.at} edge={cfg.edge} offset={thick + cfg.margin + 10} close={shut} />}
       {menu?.files && <Stack key={menu.e.id} id={menu.e.item!.id} title={menu.e.title} first={menu.files} sort={cfg.stackSort} at={menu.at} edge={cfg.edge} offset={thick + cfg.margin + 10} close={() => setMenu(null)} />}
       {menu && !menu.files && <DockMenu menu={menu} edge={cfg.edge} offset={thick + cfg.margin + 10} items={items} close={() => setMenu(null)} />}
     </div>
@@ -400,7 +405,7 @@ export default function Dock() {
 }
 
 /** The end of the dock: what the Windows taskbar keeps beside its clock. */
-function Tray({ vertical, time, date, open, long, onClock, caret }: { vertical: boolean; time: string; date: string; open: boolean; long: number; onClock: (e: React.MouseEvent) => void; caret?: () => void }) {
+function Tray({ vertical, time, date, open, long, bell, onPanel, caret }: { vertical: boolean; time: string; date: string; open?: 'month' | 'hub'; long: number; bell?: { count: number; quiet: boolean }; onPanel: (e: React.MouseEvent, kind: 'month' | 'hub') => void; caret?: () => void }) {
   const hidden = useSettings().general.hideTaskbar;
   const [net, setNet] = useState<'wifi' | 'cable' | 'off'>(navigator.onLine ? 'wifi' : 'off');
   useEffect(() => {
@@ -427,9 +432,15 @@ function Tray({ vertical, time, date, open, long, onClock, caret }: { vertical: 
         {!vertical && <button className={small} aria-label="Network" title="Network and quick settings" onClick={quick}><Net size={16} /></button>}
         <button className={small} aria-label="Volume" title="Volume" onClick={quick}><SpeakerHigh size={17} /></button>
       </div>
-      <button data-clock className={`flex items-center justify-center font-[450] whitespace-nowrap transition-colors ${open ? 'bg-fill2' : 'bg-fill hover:bg-fill2'} ${vertical ? 'h-11 w-full flex-none flex-col rounded-xl text-[0.72rem] leading-tight' : 'h-8 rounded-full min-w-0 flex-1 gap-2 px-3'}`} aria-label={`${date}, ${time}`} aria-expanded={open} title="Calendar" onClick={onClock}>
+      <button data-clock data-panel="month" className={`flex items-center justify-center font-[450] whitespace-nowrap transition-colors ${open === 'month' ? 'bg-fill2' : 'bg-fill hover:bg-fill2'} ${vertical ? 'h-11 w-full flex-none flex-col rounded-xl text-[0.72rem] leading-tight' : 'h-8 rounded-full min-w-0 flex-1 gap-2 px-3'}`} aria-label={`${date}, ${time}`} aria-expanded={open === 'month'} title="Calendar" onClick={(e) => onPanel(e, 'month')}>
         {vertical ? <>{time}<span className="text-[0.62rem] font-[400] text-ink/75">{date}</span></> : <><span className="truncate font-[350] text-ink/80">{date}</span>{time}</>}
       </button>
+      {bell && (
+        <button data-panel="hub" aria-expanded={open === 'hub'} className={`relative grid h-8 w-7 flex-none place-items-center rounded-lg hover:bg-fill hover:text-ink ${open === 'hub' ? 'bg-fill2 text-ink' : 'text-ink/75'}`} aria-label={bell.count ? `Notifications, ${bell.count} new` : 'Notifications'} title={bell.quiet ? 'Notifications (do not disturb is on)' : 'Notifications'} onClick={(e) => onPanel(e, 'hub')}>
+          {bell.quiet ? <BellZ size={17} /> : <Bell size={17} weight={bell.count ? 'fill' : 'regular'} />}
+          {bell.count > 0 && <span className="absolute -top-0.25 right-0 grid h-3.75 min-w-3.75 place-items-center rounded-full bg-accent px-0.75 text-[0.6rem] leading-none font-[500] text-(--on-accent)">{bell.count > 9 ? '9+' : bell.count}</span>}
+        </button>
+      )}
     </div>
   );
 }

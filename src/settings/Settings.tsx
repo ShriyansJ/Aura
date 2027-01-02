@@ -6,6 +6,7 @@ import { PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import { boot, call, report, run } from '../lib/bridge';
 import { monitors, patch, useEvent, useRecords, useSettings } from '../lib/store';
 import { effectOf, resolve, themes, type DisplayFace } from '../theme/theme';
+import { usePaper } from '../theme/useLook';
 import { Segmented, Toggle } from '../ui/controls';
 import { Frame } from '../ui/Frame';
 import { Tools } from './tools';
@@ -68,7 +69,7 @@ function General() {
 const faces: { id: DisplayFace; name: string }[] = [{ id: 'lexend', name: 'Lexend' }, { id: 'fraunces', name: 'Fraunces' }, { id: 'pixel', name: 'Pixel' }, { id: 'wide', name: 'Wide' }];
 function Appearance() {
   const s = useSettings();
-  const look = resolve(s);
+  const look = resolve(s, usePaper());
   const b = bind('appearance', s);
   const swatches = [...new Set(themes.map((t) => t.accent))];
   return (
@@ -186,7 +187,7 @@ function Notch() {
 function Dock() {
   const s = useSettings();
   const b = bind('dock', s);
-  const look = resolve(s);
+  const look = resolve(s, usePaper());
   return (
     <>
       <Group note="Drag icons to reorder them. Right-click for windows and options, middle-click for a new window, or drop a file on the dock to pin it.">
@@ -198,6 +199,7 @@ function Dock() {
         {b.toggle('autoHide', 'Always hide until the pointer reaches the edge')}
         {b.toggle('showRunning', 'Show running apps that are not pinned')}
         {b.toggle('showClock', 'Show the date, time and volume', 'Click the date for the month and your plans.')}
+        {s.dock.showClock && b.toggle('showBell', 'Show the notification bell', 'Everything your apps have sent, beside the date.')}
         {b.toggle('panel', 'Show a bar behind the icons', 'When off, only the icons are shown.')}
         {b.toggle('badges', 'Show how many notifications are waiting', s.notifications.enabled ? 'Counts what Windows passed on, which can differ from the number in the app. Clears when you open the app.' : 'Needs notifications, which are off. Turn them on under Notifications.')}
       </Group>
@@ -392,7 +394,7 @@ export default function Settings() {
               <View go={go} />
             </div>
           </main>
-          <nav aria-label="Settings" className="absolute bottom-5 left-1/2 flex -translate-x-1/2 gap-0.5 rounded-full bg-tint p-1.5 shadow-xl ring-1 shadow-black/40 ring-line">
+          <nav aria-label="Settings" className="absolute bottom-5 left-1/2 flex -translate-x-1/2 gap-0.5 rounded-full bg-tint/50 p-1.5 backdrop-blur-xl shadow-xl ring-1 shadow-black/40 ring-line">
             {places.map(([n, l]) => <button key={n} aria-current={n === place ? 'page' : undefined} onClick={() => setPage(last.current[n] ?? l[0][0])} className={`rounded-full px-4.5 py-2 transition-colors ${n === place ? 'bg-ink font-[450] text-tint' : 'text-dim hover:bg-fill hover:text-ink'}`}>{n}</button>)}
           </nav>
         </div>
