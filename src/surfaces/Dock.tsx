@@ -18,12 +18,16 @@ interface Item {
   target: string;
   exe?: string | null;
   aumid?: string | null;
+  /** Where the icon comes from, when the target has none. */
+  icon?: string;
 }
 interface Running {
   key: string;
   name: string;
   exe: string;
   aumid: string | null;
+  /** What starts it again, when that is not simply its file. */
+  home: { target: string; exe: string | null; icon: string } | null;
   windows: { hwnd: number; title: string }[];
   active: boolean;
 }
@@ -42,7 +46,9 @@ function useIcon(target: string) {
 }
 
 const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+const same = (a?: string | null, b?: string | null) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 function matches(i: Item, r: Running) {
+  if (r.home && (same(i.target, r.home.target) || same(i.exe, r.home.exe))) return true;
   if (i.aumid && r.aumid && i.aumid.toLowerCase() === r.aumid.toLowerCase()) return true;
   if (i.exe && i.exe.toLowerCase() === r.exe.toLowerCase()) return true;
   // Updaters such as Discord's launch through a helper, so fall back to the program's own name.
@@ -441,7 +447,7 @@ interface IconProps {
   onUp: () => void;
 }
 function IconButton({ e, size, edge, label, bounce, shift, waiting, newer, onClick, onMenu, onMiddle, onDown, onMove, onUp }: IconProps) {
-  const src = useIcon(e.item?.kind === 'aura' ? '' : e.target);
+  const src = useIcon(e.item?.kind === 'aura' ? '' : (e.item?.icon ?? (e.item ? e.target : (e.run?.home?.icon ?? e.target))));
   const vertical = edge === 'left' || edge === 'right';
   const tip = { bottom: 'bottom-full left-1/2 mb-2 -translate-x-1/2', top: 'top-full left-1/2 mt-2 -translate-x-1/2', left: 'left-full top-1/2 ml-3 -translate-y-1/2', right: 'right-full top-1/2 mr-3 -translate-y-1/2' }[edge];
   const dot = { bottom: '-bottom-1.25 left-1/2 -translate-x-1/2', top: '-top-1.25 left-1/2 -translate-x-1/2', left: '-left-1.25 top-1/2 -translate-y-1/2', right: '-right-1.25 top-1/2 -translate-y-1/2' }[edge];

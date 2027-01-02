@@ -1,5 +1,6 @@
 //! Pinned items, running applications, icons and launching.
 
+use crate::homes::{self, Home};
 use crate::monitors::{hash, unwide, wide};
 use crate::shell::{bring_to_front, class_of, cloaked, top_windows};
 use crate::store::{err, Res, Store};
@@ -7,13 +8,14 @@ use crate::wallpaper::Com;
 use parking_lot::Mutex;
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::path::Path;
 use tauri::{AppHandle, Emitter, Manager, State};
 use windows::core::{Interface, GUID, HSTRING, PCWSTR, PWSTR};
 use windows::Management::Deployment::PackageManager;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
-use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
+use windows::Win32::Storage::EnhancedStorage::{PKEY_AppUserModel_ID, PKEY_AppUserModel_RelaunchCommand, PKEY_AppUserModel_RelaunchDisplayNameResource};
 use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Threading::*;
@@ -34,11 +36,15 @@ pub struct Running {
     pub name: String,
     pub exe: String,
     pub aumid: Option<String>,
+    /// What starts it again, when that is not simply its file.
+    pub home: Option<Home>,
     pub windows: Vec<Window>,
     pub active: bool,
 }
 
 static RUNNING: Mutex<Vec<Running>> = Mutex::new(vec![]);
+/// Homes found since AURA started, by app id and file. Looking one up reads the Start menu.
+static HOMES: Mutex<Option<HashMap<String, Option<Home>>>> = Mutex::new(None);
 
 pub fn is_known_window(hwnd: HWND) -> bool {
     RUNNING.lock().iter().any(|r| r.windows.iter().any(|w| w.hwnd == hwnd.0 as isize))
@@ -129,11 +135,27 @@ fn list_running() -> Vec<Running> {
                 continue;
             }
             let Some(exe) = exe_of(pid) else { continue };
-            let aumid = SHGetPropertyStoreForWindow::<IPropertyStore>(h)
-                .ok()
-                .and_then(|s| prop_string(&s, &PKEY_AppUserModel_ID))
-                .or_else(|| family_of(&exe).and_then(|_| store_id(pid)));
-            let key = aumid.clone().unwrap_or_else(|| exe.to_lowercase());
+            let props = SHGetPropertyStoreForWindow::<IPropertyStore>(h).ok();
+            let prop = |k| props.as_ref().and_then(|s| prop_string(s, k));
+            let aumid = prop(&PKEY_AppUserModel_ID).or_else(|| family_of(&exe).and_then(|_| store_id(pid)));
+            let mut key = aumid.clone().unwrap_or_else(|| exe.to_lowercase());
+            // Apps from the Store start by their id.
+            let home = if aumid.as_deref().is_some_and(|a| a.contains('!')) {
+                None
+            } else {
+                let slot = format!("{key}|{}", exe.to_lowercase());
+                let known = HOMES.lock().get_or_insert_default().get(&slot).cloned();
+                known.unwrap_or_else(|| {
+                    let says = prop(&PKEY_AppUserModel_RelaunchCommand).map(|c| (c, prop(&PKEY_AppUserModel_RelaunchDisplayNameResource).unwrap_or_default()));
+                    let found = homes::find(&exe, aumid.as_deref(), says.as_ref().map(|(c, n)| (c.as_str(), n.as_str())));
+                    HOMES.lock().get_or_insert_default().insert(slot, found.clone());
+                    found
+                })
+            };
+            // A game and the window that starts it are two programs, but one thing on the dock.
+            if let Some(h) = home.as_ref().filter(|h| homes::launcher(&h.target)) {
+                key = h.target.clone();
+            }
             let window = Window { hwnd: h.0 as isize, title: unwide(&t) };
             let active = h == fg;
             match out.iter_mut().find(|r| r.key == key) {
@@ -144,8 +166,8 @@ fn list_running() -> Vec<Running> {
                 None => {
                     // Store apps all run inside one host executable, so its name would be useless.
                     let hosted = exe.to_lowercase().ends_with("applicationframehost.exe");
-                    let name = if hosted { window.title.clone() } else { stem(&exe) };
-                    out.push(Running { key, name, exe, aumid, windows: vec![window], active })
+                    let name = if hosted { window.title.clone() } else { home.as_ref().map_or_else(|| stem(&exe), |h| h.title.clone()) };
+                    out.push(Running { key, name, exe, aumid, home, windows: vec![window], active })
                 }
             }
         }
@@ -173,8 +195,15 @@ pub fn dock_running() -> Vec<Running> {
     RUNNING.lock().clone()
 }
 
+#[derive(Default)]
+pub struct Identity {
+    pub exe: Option<String>,
+    pub args: String,
+    pub aumid: Option<String>,
+}
+
 /// Resolves what a pinned item runs, so its running windows can be matched to it.
-fn identify(target: &str) -> (Option<String>, Option<String>) {
+pub fn identify(target: &str) -> Identity {
     let _com = Com::new();
     unsafe {
         if target.to_lowercase().ends_with(".lnk") {
@@ -185,10 +214,12 @@ fn identify(target: &str) -> (Option<String>, Option<String>) {
                 let mut b = [0u16; 1024];
                 let _ = link.GetPath(&mut b, std::ptr::null_mut(), 0);
                 let exe = Some(unwide(&b)).filter(|s| !s.is_empty());
-                let id = prop_string(&link.cast::<IPropertyStore>()?, &PKEY_AppUserModel_ID);
-                Ok((exe, id))
+                let mut a = [0u16; 2048];
+                let _ = link.GetArguments(&mut a);
+                let aumid = prop_string(&link.cast::<IPropertyStore>()?, &PKEY_AppUserModel_ID);
+                Ok(Identity { exe, args: unwide(&a).trim().into(), aumid })
             })();
-            return r.unwrap_or((None, None));
+            return r.unwrap_or_default();
         }
         if let Some(id) = target.strip_prefix(r"shell:AppsFolder\") {
             // System.Link.TargetParsingPath
@@ -202,15 +233,27 @@ fn identify(target: &str) -> (Option<String>, Option<String>) {
                     CoTaskMemFree(Some(s.0 as *const _));
                     r
                 });
-            return (exe.filter(|s| !s.is_empty()), Some(id.into()));
+            return Identity { exe: exe.filter(|s| !s.is_empty()), aumid: Some(id.into()), ..Default::default() };
         }
     }
-    (target.to_lowercase().ends_with(".exe").then(|| target.to_string()), None)
+    Identity { exe: target.to_lowercase().ends_with(".exe").then(|| target.to_string()), ..Default::default() }
 }
 
 pub fn item(kind: &str, title: &str, target: &str) -> Value {
-    let (exe, aumid) = if matches!(kind, "app" | "path") { identify(target) } else { (None, None) };
-    json!({ "id": hash(target), "kind": kind, "title": title, "target": target, "exe": exe, "aumid": aumid })
+    let i = if matches!(kind, "app" | "path") { identify(target) } else { Identity::default() };
+    json!({ "id": hash(target), "kind": kind, "title": title, "target": target, "exe": i.exe, "aumid": i.aumid })
+}
+
+/// A launcher's address has no icon of its own, so the pin remembers where to take one from.
+fn home_item(h: &Home, title: &str) -> Value {
+    let mut i = item("path", title, &h.target);
+    if homes::launcher(&h.target) {
+        i["icon"] = json!(h.icon);
+    }
+    if i["exe"].is_null() {
+        i["exe"] = json!(h.exe);
+    }
+    i
 }
 
 fn tool(id: &str) -> Option<Value> {
@@ -245,13 +288,29 @@ pub fn seed(store: &Store) -> Res<()> {
     store.patch(&json!({"dock": {"items": items}})).map(|_| ())
 }
 
-/// Pins to the file of a Store app, made before this was understood, become pins to the app.
+/// A better pin for one made to a program's own file, or to a shortcut whose program has moved.
+fn better(i: &Value) -> Option<Value> {
+    let (target, title) = (i["target"].as_str()?, i["title"].as_str().unwrap_or_default());
+    let low = target.to_lowercase();
+    if low.ends_with(".lnk") && matches!(i["kind"].as_str(), Some("app" | "path")) && i["exe"].as_str().is_some_and(|e| !Path::new(e).exists()) && Path::new(target).exists() {
+        let now = identify(target);
+        let mut n = i.clone();
+        n["exe"] = json!(now.exe?);
+        return Some(n);
+    }
+    let h = (i["kind"] == "path" && low.ends_with(".exe")).then(|| homes::of_file(target)).flatten()?;
+    // A name someone gave it stays.
+    Some(home_item(&h, if title.is_empty() || title == stem(target) { &h.title } else { title }))
+}
+
+/// Pins to the file of a Store app, made before this was understood, become pins to the app. So do pins to files that
+/// do not start by themselves, or that move with every update.
 pub fn mend(store: &Store) -> Res<()> {
     let old = store.get("/dock/items").as_array().cloned().unwrap_or_default();
     let mut items: Vec<Value> = vec![];
     for i in &old {
         let app = (i["kind"] == "path").then(|| i["target"].as_str().and_then(store_app)).flatten();
-        let new = app.map_or_else(|| i.clone(), |t| item("app", i["title"].as_str().unwrap_or_default(), &t));
+        let new = app.map(|t| item("app", i["title"].as_str().unwrap_or_default(), &t)).or_else(|| better(i)).unwrap_or_else(|| i.clone());
         if !items.iter().any(|x| x["id"] == new["id"]) {
             items.push(new);
         }
@@ -263,6 +322,8 @@ pub fn mend(store: &Store) -> Res<()> {
 }
 
 fn open(target: &str) -> Res<()> {
+    // The app list names Steam's and Epic's games by address, which opens on its own but not as an app.
+    let target = target.strip_prefix(r"shell:AppsFolder\").filter(|t| t.contains("://")).unwrap_or(target);
     let app = store_app(target);
     let t = wide(app.as_deref().unwrap_or(target));
     let op = wide("open");
@@ -295,11 +356,15 @@ pub fn dock_launch(app: AppHandle, store: State<Store>, id: String) -> Res<()> {
     if it["kind"] == "aura" {
         return if target == "settings" { crate::open_settings(&app, None) } else { crate::tools::open(&app, target, None) };
     }
-    if !target.to_lowercase().ends_with(".exe") && crate::system::hands_off(&format!("launch {}", it["kind"].as_str().unwrap_or_default())) {
+    if !target.to_lowercase().ends_with(".exe") && crate::system::hands_off(&format!("launch {} {target}", it["kind"].as_str().unwrap_or_default())) {
         return Ok(());
     }
     let _com = Com::new();
-    open(target)
+    // Uninstalling and tidying up can take the shortcut and leave the program.
+    match it["exe"].as_str() {
+        Some(e) if target.to_lowercase().ends_with(".lnk") && !Path::new(target).exists() && Path::new(e).is_file() => open(e),
+        _ => open(target),
+    }
 }
 
 /// Opens something from the Start menu, checked against what Windows lists there.
@@ -315,6 +380,9 @@ pub fn app_open(target: String) -> Res<()> {
 #[tauri::command(async)]
 pub fn dock_launch_running(key: String) -> Res<()> {
     let r = RUNNING.lock().iter().find(|r| r.key == key).cloned().ok_or("not running")?;
+    if let Some(h) = &r.home {
+        return if crate::system::hands_off(&format!("launch {}", h.target)) { Ok(()) } else { open_uri(&h.target) };
+    }
     let _com = Com::new();
     match r.aumid {
         Some(id) => open(&format!(r"shell:AppsFolder\{id}")).or_else(|_| open(&r.exe)),
@@ -352,14 +420,23 @@ pub fn window_close(hwnd: isize) -> Res<()> {
 /// Pins a file, folder, shortcut or installed app.
 #[tauri::command(async)]
 pub fn dock_pin(app: AppHandle, store: State<Store>, target: String, title: String) -> Res<()> {
-    let title = if title.is_empty() { stem(&target) } else { title };
+    // What is running has been looked up already, with what its window says about itself.
+    let running = RUNNING.lock().iter().find(|r| r.exe == target && r.name == title).and_then(|r| r.home.clone());
+    let listed = target.strip_prefix(r"shell:AppsFolder\").filter(|t| homes::launcher(t)).map(String::from);
+    let address = listed.or_else(|| homes::of_url_file(&target)).map(|u| Home { target: u, title: stem(&target), exe: None, icon: target.clone() });
+    let home = running.or(address).or_else(|| (target.to_lowercase().ends_with(".exe") && Path::new(&target).exists()).then(|| homes::of_file(&target)).flatten());
+    let title = match &home {
+        Some(h) if title.is_empty() => h.title.clone(),
+        _ if title.is_empty() => stem(&target),
+        _ => title,
+    };
     let target = store_app(&target).unwrap_or(target);
     let is_app = target.starts_with(r"shell:AppsFolder\");
     let own = tool(&target);
-    if own.is_none() && !is_app && !Path::new(&target).exists() {
+    if own.is_none() && home.is_none() && !is_app && !Path::new(&target).exists() {
         return Err("That file does not exist.".into());
     }
-    let new = own.unwrap_or_else(|| item(if is_app { "app" } else { "path" }, &title, &target));
+    let new = own.or_else(|| home.map(|h| home_item(&h, &title))).unwrap_or_else(|| item(if is_app { "app" } else { "path" }, &title, &target));
     let mut items = store.get("/dock/items").as_array().cloned().unwrap_or_default();
     if items.iter().any(|i| i["id"] == new["id"]) {
         return Ok(());
@@ -507,6 +584,41 @@ mod tests {
         s.patch(&json!({"dock": {"items": [gone, plain]}})).unwrap();
         mend(&s).unwrap();
         assert_eq!(s.get("/dock/items"), json!([gone, plain]));
+    }
+
+    #[test]
+    fn pins_to_a_games_own_file_become_pins_to_the_game() {
+        let d = std::env::temp_dir().join(format!("aura-mend-{}", std::process::id()));
+        let game = d.join(r"steamapps\common\my_game");
+        std::fs::create_dir_all(&game).unwrap();
+        std::fs::write(d.join(r"steamapps\appmanifest_77.acf"), "\"name\"\t\"My Game\"\n\"installdir\"\t\"my_game\"").unwrap();
+        let exe = game.join("run64.exe").to_string_lossy().to_string();
+        let s = Store::open(Path::new(":memory:")).unwrap();
+        let pins = |title: &str| json!([{"id": "a", "kind": "separator", "title": "", "target": ""}, {"id": "b", "kind": "path", "title": title, "target": exe, "exe": exe, "aumid": null}]);
+        for (was, now) in [("Run64", "My Game"), ("Mine", "Mine")] {
+            s.patch(&json!({"dock": {"items": pins(was)}})).unwrap();
+            mend(&s).unwrap();
+            let i = s.get("/dock/items");
+            assert_eq!((i[0]["id"].as_str(), i[1]["target"].as_str(), i[1]["title"].as_str(), i[1]["icon"].as_str()), (Some("a"), Some("steam://rungameid/77"), Some(now), Some(exe.as_str())));
+            // Once is enough.
+            mend(&s).unwrap();
+            assert_eq!(s.get("/dock/items"), i);
+        }
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    /// Prints what the open windows would be pinned as, and what hidden ones say about themselves. Changes nothing.
+    #[test]
+    #[ignore]
+    fn windows_on_this_pc() {
+        let _com = Com::new();
+        for r in list_running() {
+            println!("{} [{}] {}\n   {:?}", r.name, r.key, r.exe, r.home.map(|h| h.target));
+        }
+        for h in top_windows() {
+            let Some((c, n)) = (unsafe { SHGetPropertyStoreForWindow::<IPropertyStore>(h) }).ok().and_then(|s| unsafe { Some((prop_string(&s, &PKEY_AppUserModel_RelaunchCommand)?, prop_string(&s, &PKEY_AppUserModel_RelaunchDisplayNameResource)?)) }) else { continue };
+            println!("says: {n} = {c}\n   {:?}", homes::find(r"C:\none\other.exe", None, Some((&c, &n))).map(|h| (h.title, h.target)));
+        }
     }
 
     /// Needs Spotify from the Store. Changes nothing and starts nothing.

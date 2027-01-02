@@ -75,7 +75,7 @@ what differs from the defaults, so new settings appear without migrations.
 | 3c | Updates | `updates.rs` | `settings/updates.tsx` | 6 |
 | 4 | Widget manager | `store.rs` | `widgets/` | 2 |
 | 5 | Notch engine | `surfaces.rs` | `surfaces/Notch` | 2 |
-| 6 | Dock engine | `dock.rs`, `stack.rs` | `surfaces/Dock`, `surfaces/Stack` | 2 |
+| 6 | Dock engine | `dock.rs`, `homes.rs`, `stack.rs` | `surfaces/Dock`, `surfaces/Stack` | 2 |
 | 7 | Companion engine | `companion.rs` | `surfaces/Companion` | 2 |
 | 7b | Time together and unlocks | `bond.rs` | `lib/bond.ts`, `settings/cat.tsx` | 7 |
 | 8 | Music | `media.rs`, `audio.rs`, `lyrics.rs` | widgets and notch | 2 (Windows media), 3 (volume, lyrics) |

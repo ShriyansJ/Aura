@@ -1,7 +1,8 @@
 // The remaining widgets, launching from the dock, reduced motion, notes in exports. Meant for the hidden desktop.
 import { surfaces, sleep } from './cdp.mjs';
 import { execSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 const out = process.argv[2];
 const s = await surfaces();
 const { desktop, dock } = s;
@@ -50,11 +51,28 @@ await sect('others', async () => {
 });
 await desktop.shot(`${out}/others.png`);
 await sect('launch', async () => {
-  const pids = () => execSync('tasklist /FI "IMAGENAME eq charmap.exe" /FO CSV /NH').toString().match(/"charmap.exe","(\d+)"/g) ?? [];
+  const held = () => invoke('held_back');
+  const pinned = async () => (await invoke('settings_get')).dock.items;
+  const kept0 = await pinned();
+  // A made-up Steam game: pinned by its file, it has to start through Steam.
+  mkdirSync('tools/out/games/steamapps/common/test_game', { recursive: true });
+  writeFileSync('tools/out/games/steamapps/appmanifest_77.acf', '"AppState"\n{\n\t"name"\t\t"Test Game"\n\t"installdir"\t\t"test_game"\n}');
+  writeFileSync('tools/out/games/steamapps/common/test_game/game64.exe', ''); writeFileSync('tools/out/games/Shortcut Game.url', '[InternetShortcut]\r\nURL=steam://rungameid/78\r\n');
+  const steamIs = async (name, target, want) => {
+    await invoke('dock_pin', { target, title: '' }); await sleep(500);
+    const i = (await pinned()).find((i) => i.target === want); ok(`${name} is pinned as the game`, i?.title === name && !!i.icon, i);
+    if (!i) return; await held(); await dock.press(`[data-icon="${i.id}"]`); ok(`${name} starts through Steam`, await until(async () => (await held()).includes(`launch path ${want}`)));
+  };
+  await steamIs('Test Game', resolve('tools/out/games/steamapps/common/test_game/game64.exe'), 'steam://rungameid/77');
+  await steamIs('Shortcut Game', resolve('tools/out/games/Shortcut Game.url'), 'steam://rungameid/78');
+  await invoke('dock_pin', { target: 'shell:AppsFolder\\steam://rungameid/79', title: 'Listed Game' }); ok('one from the app list keeps its name', (await pinned()).some((i) => i.target === 'steam://rungameid/79' && i.title === 'Listed Game'));
+  await invoke('dock_pin', { target: 'C:\\Windows\\System32\\charmap.exe', title: '' }); ok('a program goes by its Start menu name', (await pinned()).some((i) => i.title === 'Character Map' && /Character Map\.lnk$/.test(i.target)), (await pinned()).map((i) => i.title).join());
+  await invoke('settings_patch', { patch: { dock: { items: kept0 } } }); await sleep(300);
+  const pids = () => execSync('tasklist /FI "IMAGENAME eq winver.exe" /FO CSV /NH').toString().match(/"winver.exe","(\d+)"/g) ?? [];
   const before = pids();
-  await invoke('dock_pin', { target: 'C:\\Windows\\System32\\charmap.exe', title: '' }); await sleep(600);
+  await invoke('dock_pin', { target: 'C:\\Windows\\System32\\winver.exe', title: '' }); await sleep(600);
   const items = (await invoke('settings_get')).dock.items;
-  const it = items.find((i) => /charmap/i.test(i.target));
+  const it = items.find((i) => /winver/i.test(i.target));
   ok('program can be pinned', !!it, it?.title);
   await dock.press(`[data-icon="${it.id}"]`);
   const mine = await until(async () => { const p = pids().filter((x) => !before.includes(x)); return p.length && p; }, 5000);

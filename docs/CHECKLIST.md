@@ -67,7 +67,7 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 | Notch: Discord call, who is speaking, mute, deafen, leave | Partial | Works against a stand-in for Discord, not yet a real call |
 | Dock: pins, running apps, menus, reorder, magnify, four edges, auto-hide | Done | |
 | Dock: hides while a program is maximised, returns when the pointer reaches the edge | Done | Tested with AURA's own window and with another program's |
-| Dock: starting a pinned app, switching to an open one | Done | Store apps pinned by their file are turned into pins to the app. The lookup is tested, the click was not |
+| Dock: starting a pinned app, switching to an open one | Done | Store apps pinned by their file are turned into pins to the app. The lookup is tested, the click was not. Steam, and games from Steam, Epic and Riot, are pinned as what starts them: the lookup was checked against a real PC, starting them was not |
 | Dock: drop a file to pin it | Done | Tested with a made-up drop |
 | Dock: folders that open above it | Done | The first 60 files, newest first or by name. Dragging a file out with the real mouse was not tried |
 | Dock: how many notifications are waiting | Done | Counts what Windows passes on, which can differ from the number inside the app. Needs notifications turned on |

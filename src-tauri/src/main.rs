@@ -11,6 +11,7 @@ mod discord;
 mod dock;
 mod files;
 mod focus;
+mod homes;
 mod http;
 mod leftovers;
 mod live_wallpaper;
