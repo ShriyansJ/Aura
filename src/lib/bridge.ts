@@ -16,7 +16,7 @@ export interface Monitor {
 }
 
 interface Boot {
-  surface: 'desktop' | 'fx' | 'dock' | 'notch' | 'companion' | 'toasts' | 'settings' | 'app';
+  surface: 'desktop' | 'fx' | 'dock' | 'notch' | 'companion' | 'meal' | 'toasts' | 'settings' | 'app';
   monitor?: Monitor;
   page?: string | null;
   app?: string;

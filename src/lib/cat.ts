@@ -1,8 +1,6 @@
-import { emit } from '@tauri-apps/api/event';
 import { useEffect, useState } from 'react';
 import sheet from '../../shared/companions.json';
-import { addLog } from './store';
-import { day } from './time';
+import { run } from './bridge';
 
 export type Anim = keyof typeof sheet.animations;
 export type Thing = keyof typeof sheet.things;
@@ -35,20 +33,23 @@ export function useMeal(began: number, done: () => void) {
   return began ? MEAL[step] : null;
 }
 
-type Chosen = { food: string; toy: string | null; bed: string | null; head: string | null; neck: string | null; face: string | null };
+type Chosen = { toy: string | null; bed: string | null; head: string | null; neck: string | null; face: string | null };
 /** What of the chosen things it really has. A settings file from elsewhere may name more. `have` is null until known. */
 export function outfit(c: Chosen, have: string[] | null) {
   const own = <T extends string>(id: string | null, slot: Slot) => (id && slotOf(id) === slot && (!have || have.includes(id)) ? (id as T) : null);
   return {
     wear: (['neck', 'face', 'head'] as const).map((s) => own<Wear>(c[s], s)).filter((x) => x !== null),
-    food: own<Thing>(c.food, 'food') ?? ('kibble' as Thing),
     toy: own<Thing>(c.toy, 'toy'),
     bed: own<Thing>(c.bed, 'bed'),
   };
 }
 
-/** Fills the bowl, on every display that has the cat. */
-export function feed(food: string) {
-  void emit('companion:feed');
-  addLog('feed', day(), food);
+/** A bowl that was put down, in physical pixels: its left, and what it stands on. */
+export interface Placed {
+  monitor: string;
+  food: string;
+  left: number;
+  y: number;
 }
+/** Brings out the food to choose from, or puts it away again. */
+export const feed = () => run('meal_open');

@@ -75,6 +75,8 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 | Windows taskbar hidden while AURA runs | Done | Comes back when AURA closes, and a second small process brings it back if AURA crashes. The tray goes with it |
 | 15 cats: walk, sit, nap, work, celebrate, drag, pet, feed, follow | Done | |
 | Dock: date and time, opening a month with your plans | Done | Tasks can be ticked off there. Adding a plan is done in the planner, because the dock never takes the keyboard |
+| Feeding by hand: choose a food, drag it anywhere, and the cat comes to eat it | Done | From the notch, the Cat page, or a right-click on the cat. Tested with made-up dragging on one display |
+| Gravity for the cat: it drops when let go, lands on the floor or the dock, and never stands in the air | Done | Only the dock and the bottom of the screen hold it, not the edges of windows |
 | The cat eats properly: sniffs, empties the bowl, licks, washes its face | Done | Also stretches after a nap, grooms, and plays with its toy |
 | Food, toys, beds and clothes that unlock with time | Done | 16 things over about seven weeks of normal use. The counting of minutes is tested in the database, not by waiting |
 | The cat says who messaged | Done | Needs notifications. Windows does not pass on the sender's photo, so initials are shown |

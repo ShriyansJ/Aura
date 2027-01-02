@@ -20,12 +20,12 @@ await set({ general: { hideTaskbar: false }, dock: { edge: 'bottom', hideMaximis
 await sect('cat', async () => {
   const look = () => companion.js(`(()=>{const c=document.querySelector('[data-cat]'),t=document.querySelector('[data-thing]');return {anim:c?.dataset.cat,layers:c?.style.backgroundImage??'',thing:t?.dataset.thing,at:t?.style.backgroundPositionX}})()`);
   const before = (await invoke('bond_days')).find((d) => d.day === today)?.meals ?? 0;
-  await set({ companion: { food: 'kibble', neck: 'bell', head: 'crown', bed: null } });
+  await set({ companion: { neck: 'bell', head: 'crown', bed: null } });
   ok('it wears its collar', await until(async () => /wear\/bell/.test((await look()).layers)), JSON.stringify(await look()));
   ok('but nothing it has not earned', !/crown/.test((await look()).layers));
-  await companion.press('[role=button]', 'right');
+  await companion.press('[role=button]', 'right'); const tray = await until(async () => { const w = (await surfaces()).meal; return w && (await w.js(`!!document.querySelector('[data-food]')`)) ? w : null; }); await sleep(400); await tray.press('[data-food="kibble"]');
   const seen = []; const t = Date.now(); let shots = 0;
-  while (Date.now() - t < 11500) { const l = await look(); const k = `${l.anim} ${l.thing ?? '-'} ${l.at ?? ''}`; if (seen.at(-1) !== k) { seen.push(k); if (shots < 6 && l.anim !== 'pet') await companion.shot(`${out}/meal${shots++}.png`); } if (l.anim === 'pet') break; await sleep(50); }
+  while (Date.now() - t < 16000) { const l = await look(); const k = `${l.anim} ${l.thing ?? '-'} ${l.at ?? ''}`; if (seen.at(-1) !== k) { seen.push(k); if (shots < 6 && l.anim !== 'pet') await companion.shot(`${out}/meal${shots++}.png`); } if (l.anim === 'pet' && seen.some((x) => x.startsWith('groom'))) break; await sleep(50); }
   const order = [...new Set(seen.map((s) => s.split(' ')[0]))].filter((a) => ['sniff', 'eat', 'lick', 'groom', 'pet'].includes(a));
   ok('a right-click feeds it: sniffs, eats, licks, washes, and is pleased', order.join() === 'sniff,eat,lick,groom,pet', seen.join(' | '));
   ok('the bowl empties as it eats', new Set(seen.filter((s) => /kibble/.test(s)).map((s) => s.split(' ')[2])).size === 5, seen.join(' | '));
@@ -38,7 +38,7 @@ await sect('cat', async () => {
   const w = await settings('companion'); await until(() => w.js(`!!document.querySelector('[data-line="Its things"]')`));
   ok('its page shows hearts and what is next', /Next: /.test(await text(w)) && /hearts to go/.test(await text(w)));
   ok('locked things cannot be chosen', await w.js(`document.querySelector('[role=radio][aria-label^="Crown, at"]')?.disabled`));
-  await w.press('[role=radio][aria-label="Milk"]'); ok('milk can be chosen once earned', await until(async () => (await invoke('settings_get')).companion.food === 'milk'));
+  ok('its food is listed, earned or not', await w.js(`['Dry food','Milk'].every(n=>document.querySelector('[role=listitem][aria-label="'+n+'"]'))&&!!document.querySelector('[role=listitem][aria-label^="Birthday cake, at"]')`));
   await sleep(600); await w.shot(`${out}/catpage.png`, false); await w.js(`document.querySelector('[data-line="Its things"]').scrollIntoView({block:'center'})`); await sleep(400); await w.shot(`${out}/things.png`, false);
   ok('without errors', !companion.logs.length && !w.logs.length, JSON.stringify([companion.logs, w.logs]).slice(0, 400)); w.close();
 });

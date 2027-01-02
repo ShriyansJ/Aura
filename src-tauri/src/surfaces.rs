@@ -20,6 +20,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 pub static EDITING: AtomicBool = AtomicBool::new(false);
 /// True while the user has hidden everything from the tray.
 pub static HIDDEN: AtomicBool = AtomicBool::new(false);
+/// True while the cat is being fed.
+pub static FEEDING: AtomicBool = AtomicBool::new(false);
 
 const PIN_BOTTOM: usize = 1;
 const NO_ACTIVATE: usize = 2;
@@ -31,11 +33,13 @@ pub enum Kind {
     Dock,
     Notch,
     Companion,
+    /// Food to choose from, and the bowl. Only while the cat is being fed.
+    Meal,
     Toasts,
 }
 
 impl Kind {
-    const ALL: [Kind; 6] = [Kind::Fx, Kind::Desktop, Kind::Dock, Kind::Notch, Kind::Companion, Kind::Toasts];
+    const ALL: [Kind; 7] = [Kind::Fx, Kind::Desktop, Kind::Dock, Kind::Notch, Kind::Companion, Kind::Meal, Kind::Toasts];
     fn name(self) -> &'static str {
         match self {
             Kind::Fx => "fx",
@@ -43,6 +47,7 @@ impl Kind {
             Kind::Dock => "dock",
             Kind::Notch => "notch",
             Kind::Companion => "companion",
+            Kind::Meal => "meal",
             Kind::Toasts => "toasts",
         }
     }
@@ -108,6 +113,8 @@ pub fn geometry(kind: Kind, m: &Monitor, cfg: &Value) -> Rect {
     let [wx, wy, ww, wh] = m.work;
     match kind {
         Kind::Desktop | Kind::Fx => Rect { x: m.x, y: m.y, w: m.w, h: m.h },
+        // Where the cat can walk.
+        Kind::Meal => Rect { x: wx, y: wy, w: ww, h: wh },
         Kind::Notch => {
             let w = px(960.0, s).min(m.w);
             // As tall as its tallest tab with a line of lyrics, and its shadow.
@@ -142,8 +149,8 @@ pub fn geometry(kind: Kind, m: &Monitor, cfg: &Value) -> Rect {
             let at = |k: &str, d: f64| cfg["pos"][k].as_f64().unwrap_or(d).clamp(0.0, 1.0);
             Rect {
                 x: wx + ((ww - w) as f64 * at("x", 0.6)) as i32,
-                // Until it has been moved it sits on top of the dock.
-                y: wy + ((wh - h) as f64 * at("y", 1.0)) as i32 - if cfg["pos"].is_null() { px(num("perch", 0.0), s) } else { 0 },
+                // On the dock until it was put down elsewhere, and never in the air. The page corrects it if the dock has changed.
+                y: wy + wh - h - if cfg["pos"].is_null() || cfg["pos"]["up"] == true { px(num("perch", 0.0), s).min(wh - h) } else { 0 },
                 w,
                 h,
             }
@@ -160,6 +167,7 @@ fn wanted(app: &AppHandle, store: &Store, mons: &[Monitor]) -> Vec<(Kind, Monito
         let module = match kind {
             Kind::Fx | Kind::Desktop => "desktop",
             Kind::Toasts => "notifications",
+            Kind::Meal => "companion",
             k => k.name(),
         };
         let targets: Vec<&Monitor> = match kind {
@@ -181,6 +189,7 @@ fn wanted(app: &AppHandle, store: &Store, mons: &[Monitor]) -> Vec<(Kind, Monito
                 cfg["enabled"] = json!(on);
             }
             let on = cfg["enabled"].as_bool().unwrap_or(true)
+                && (kind != Kind::Meal || FEEDING.load(Ordering::SeqCst))
                 && (kind != Kind::Fx
                     || (cfg["effects"].as_bool().unwrap_or(false) && !store.flag("/general/reducedMotion")));
             if on {
@@ -203,6 +212,9 @@ fn reconcile(app: &AppHandle, rebuild: bool) -> Res<()> {
         store.seen_monitor(&m.key, &m.name);
     }
     let wanted = wanted(app, &store, &mons);
+    if !wanted.iter().any(|(k, ..)| *k == Kind::Companion) {
+        FEEDING.store(false, Ordering::SeqCst); // Nobody to feed, now or when it comes back.
+    }
     let labels: HashSet<String> = wanted.iter().map(|(k, m, _)| format!("{}-{}", k.name(), m.id)).collect();
 
     for (label, win) in app.webview_windows() {
@@ -218,7 +230,7 @@ fn reconcile(app: &AppHandle, rebuild: bool) -> Res<()> {
         let label = format!("{}-{}", kind.name(), m.id);
         let rect = geometry(kind, &m, &cfg);
         let topmost = match kind {
-            Kind::Notch | Kind::Toasts => true,
+            Kind::Notch | Kind::Toasts | Kind::Meal => true,
             Kind::Dock | Kind::Companion => cfg["layer"].as_str() != Some("desktop"),
             _ => false,
         };

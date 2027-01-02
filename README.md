@@ -54,7 +54,7 @@ It rests at the top of the screen and opens when you point at it. Music, sound, 
 <img src="docs/images/cats.webp" alt="Fifteen pixel cats walking, napping, eating, working and celebrating">
 </div>
 
-One lives on your dock. It walks about, naps, works while you focus, celebrates when you finish, and tells you who messaged. Pet it, feed it, drag it around or give it a name. The longer you use AURA, the more food, toys, beds and clothes it gets.
+One lives on your dock. It walks about, naps, works while you focus, celebrates when you finish, and tells you who messaged. Pet it, give it a name, or pick it up and let it drop. To feed it, right-click it and drag a bowl to the floor: it hops down, trots over and eats. The longer you use AURA, the more food, toys, beds and clothes it gets.
 
 <details>
 <summary><b>Choosing a cat</b></summary>

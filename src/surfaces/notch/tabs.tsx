@@ -267,7 +267,7 @@ function MoreTab() {
   const filming = rec.state !== 'off';
   const all: { name: string; icon: ReactNode; on?: boolean; off?: boolean; title?: string; act: () => void }[] = [
     { name: filming ? 'Stop' : 'Record', title: filming ? 'Stop recording' : 'Record the screen', icon: filming ? <Stop size={24} weight="fill" className="text-[#ff5c61]" /> : <Record size={24} weight="fill" />, off: rec.state === 'starting' || rec.state === 'saving', act: () => (filming ? run('record_stop') : startRecording()) },
-    { name: 'Feed cat', icon: <Heart size={24} weight="fill" />, off: !s.companion.enabled, act: () => feed(s.companion.food) },
+    { name: 'Feed cat', icon: <Heart size={24} weight="fill" />, off: !s.companion.enabled, act: feed },
     { name: 'New look', title: 'Another of the 18 looks', icon: <Palette size={24} />, act: look },
     { name: 'Turbo', title: power && !power.available ? 'This PC has no high performance plan' : 'Windows high performance plan', icon: <Lightning size={24} weight={turbo ? 'fill' : 'regular'} />, on: turbo, off: !power?.available, act: () => patch({ performance: { power: turbo ? 'off' : 'on' } }) },
     { name: 'Open', title: 'Open AURA', icon: <House size={24} />, act: () => run('settings_open', { page: 'general' }) },

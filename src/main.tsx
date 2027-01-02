@@ -10,6 +10,7 @@ const surface = {
   dock: lazy(() => import('./surfaces/Dock')),
   notch: lazy(() => import('./surfaces/Notch')),
   toasts: lazy(() => import('./surfaces/Toasts')),
+  meal: lazy(() => import('./surfaces/Meal')),
   companion: lazy(() => import('./surfaces/Companion')),
   app: lazy(() => import('./apps/App')),
   settings: lazy(() => import('./settings/Settings')),

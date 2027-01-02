@@ -108,9 +108,9 @@ describe('the cat', () => {
     for (const u of UNLOCKS) expect(nameOf(u.id) && slotOf(u.id)).toBeTruthy();
   });
   it('only uses what it has, in its place', () => {
-    const c = { food: 'cake', toy: 'yarn', bed: 'yarn', head: 'crown', neck: 'bell', face: 'nonsense' };
-    expect(outfit(c, ['kibble', 'bell', 'yarn'])).toEqual({ wear: ['bell'], food: 'kibble', toy: 'yarn', bed: null });
-    expect(outfit(c, null)).toMatchObject({ wear: ['bell', 'crown'], food: 'cake' });
+    const c = { toy: 'yarn', bed: 'yarn', head: 'crown', neck: 'bell', face: 'nonsense' };
+    expect(outfit(c, ['kibble', 'bell', 'yarn'])).toEqual({ wear: ['bell'], toy: 'yarn', bed: null });
+    expect(outfit(c, null)).toMatchObject({ wear: ['bell', 'crown'] });
   });
   it('empties its bowl before it washes', () => {
     const levels = MEAL.map((m) => m.level);

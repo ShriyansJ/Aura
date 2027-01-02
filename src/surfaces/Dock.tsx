@@ -244,6 +244,11 @@ export default function Dock() {
       }[cfg.edge as string] ?? null,
     );
   }, [long, thick, cfg.edge, cfg.margin, m]);
+  // What the cat can stand on.
+  useEffect(() => {
+    const [x, , w] = m.work;
+    run('dock_rest', { ends: cfg.edge === 'bottom' && !gaming ? [x + w / 2 - (long / 2) * m.scale, x + w / 2 + (long / 2) * m.scale].map(Math.round) : [0, 0] });
+  }, [long, cfg.edge, gaming, m]);
   const region = useMemo((): Rect[] | null => {
     if (gaming || !rest) return [];
     if (open) return null;

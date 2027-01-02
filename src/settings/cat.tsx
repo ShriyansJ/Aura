@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Heart, LockSimple, PencilSimple } from '@phosphor-icons/react';
 import sheet from '../../shared/companions.json';
 import { bond, total, unlocked, UNLOCKS, upNext } from '../lib/bond';
-import { feed, nameOf, outfit, slotOf, useMeal, type Slot } from '../lib/cat';
+import { feed, nameOf, outfit, slotOf, useMeal, type Slot, type Thing } from '../lib/cat';
 import { run } from '../lib/bridge';
 import { patch, useEvent, useSettings } from '../lib/store';
 import { catFor } from '../surfaces/Companion';
@@ -17,8 +17,7 @@ function Chip({ on, children, act, one }: { on?: boolean; children: string; act:
   return <button data-line={children} {...(one ? { role: 'radio', 'aria-checked': on } : { 'aria-pressed': on })} className={`btn !px-4 font-[450] ${on ? 'primary' : ''}`} onClick={act}>{children}</button>;
 }
 
-const SLOTS: [Slot, string][] = [['food', 'In its bowl'], ['toy', 'Plays with'], ['bed', 'Sleeps on'], ['head', 'On its head'], ['face', 'On its nose'], ['neck', 'Round its neck']];
-const KEEP = ['toy', 'bed', 'head', 'face', 'neck'];
+const SLOTS: [Slot, string][] = [['food', 'Likes to eat'], ['toy', 'Plays with'], ['bed', 'Sleeps on'], ['head', 'On its head'], ['face', 'On its nose'], ['neck', 'Round its neck']];
 
 /** What it can eat, play with, sleep on and wear. More comes with time. */
 function Things({ name }: { name: string }) {
@@ -48,15 +47,17 @@ function Things({ name }: { name: string }) {
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(18.5rem,1fr))] gap-x-6 gap-y-4">
         {SLOTS.map(([slot, title]) => (
-          <div key={slot} role="radiogroup" aria-label={title}>
+          <div key={slot} role={slot === 'food' ? 'list' : 'radiogroup'} aria-label={title}>
             <div className="mb-1.5 text-dim">{title}</div>
             <div className="flex flex-wrap gap-1.5">
               {UNLOCKS.filter((u) => slotOf(u.id) === slot).map((u) => {
                 const mine = have.includes(u.id);
-                const on = mine && c[slot] === u.id;
                 const label = mine ? nameOf(u.id) : `${nameOf(u.id)}, at ${u.at.toLocaleString()} hearts`;
+                // Food is chosen each time it is fed.
+                if (slot === 'food') return <span key={u.id} role="listitem" aria-label={label} title={label} className={`relative grid h-15 min-w-14 place-items-center rounded-2xl px-2 ${mine ? 'bg-fill' : 'bg-fill/50'}`}><Item id={u.id} scale={2} shade={!mine} />{!mine && <LockSimple size={12} weight="fill" className="absolute right-1.5 bottom-1.5 text-dim" />}</span>;
+                const on = mine && c[slot] === u.id;
                 return (
-                  <button key={u.id} role="radio" aria-checked={on} aria-label={label} title={label} disabled={!mine} onClick={() => patch({ companion: { [slot]: on && KEEP.includes(slot) ? null : u.id } })} className={`relative grid h-15 min-w-14 place-items-center rounded-2xl px-2 transition-colors ${on ? 'bg-fill2 shadow-[inset_0_0_0_2px_rgb(var(--accent))]' : mine ? 'bg-fill hover:bg-fill2' : 'bg-fill/50'}`}>
+                  <button key={u.id} role="radio" aria-checked={on} aria-label={label} title={label} disabled={!mine} onClick={() => patch({ companion: { [slot]: on ? null : u.id } })} className={`relative grid h-15 min-w-14 place-items-center rounded-2xl px-2 transition-colors ${on ? 'bg-fill2 shadow-[inset_0_0_0_2px_rgb(var(--accent))]' : mine ? 'bg-fill hover:bg-fill2' : 'bg-fill/50'}`}>
                     <Item id={u.id} scale={2} shade={!mine} />
                     {!mine && <LockSimple size={12} weight="fill" className="absolute right-1.5 bottom-1.5 text-dim" />}
                   </button>
@@ -81,8 +82,9 @@ export function CatPage() {
   const fit = outfit(c, days && unlocked(total(days)));
   const [hover, setHover] = useState<string | null>(null);
   const [fed, setFed] = useState(0);
+  const [food, setFood] = useState<Thing>('kibble');
   const meal = useMeal(fed, () => setFed(0));
-  useEvent('companion:feed', useCallback(() => setFed((f) => f || Date.now()), []));
+  useEvent<Thing>('companion:feed', useCallback((f) => (setFood(f), setFed(Date.now())), []));
   return (
     <>
       <div className="mt-9 mb-6 grid grid-cols-[minmax(0,2fr)_minmax(0,3.3fr)] gap-6">
@@ -92,7 +94,7 @@ export function CatPage() {
             <PencilSimple size={17} className="text-dim" />
           </label>
           <span className="text-dim">{cat.breed}</span>
-          <div className="grid flex-1 place-items-center overflow-hidden pt-8"><Sprite id={id} anim={meal?.anim ?? 'idle'} scale={9} flip wear={fit.wear} thing={meal && meal.level !== null && fit.food} level={meal?.level ?? 0} /></div>
+          <div className="grid flex-1 place-items-center overflow-hidden pt-8"><Sprite id={id} anim={meal?.anim ?? 'idle'} scale={9} flip wear={fit.wear} thing={meal && meal.level !== null && food} level={meal?.level ?? 0} /></div>
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <div role="radiogroup" aria-label="Cat" className="panel grid grid-cols-5 gap-1.5 p-3">
@@ -116,14 +118,14 @@ export function CatPage() {
               </div>
               <div className="ml-auto flex gap-2">
                 <Chip on={c.tells} act={() => set({ tells: !c.tells })}>Tells me who messaged</Chip>
-                <button className="btn !px-4 font-[450]" disabled={!c.enabled || !!fed} onClick={() => feed(fit.food)}>Feed</button>
+                <button className="btn !px-4 font-[450]" disabled={!c.enabled} onClick={feed}>Feed</button>
               </div>
             </div>
           </div>
         </div>
       </div>
       <Things name={c.name || cat.name} />
-      <Group title="More" note={`Drag it anywhere, click to pet it, or right-click to feed it. It works while you focus and celebrates when you finish.${c.tells && !s.notifications.enabled ? ' To know who messaged it needs notifications, which are off.' : ''}`}>
+      <Group title="More" note={`Pick it up and it drops to the bottom of the screen where you let go. Click to pet it, or right-click it to bring out the food, and drag one to the floor. It works while you focus and celebrates when you finish.${c.tells && !s.notifications.enabled ? ' To know who messaged it needs notifications, which are off.' : ''}`}>
         <MonitorPick module="companion" />
         {b.pick('layer', 'Stays', [{ id: 'top', name: 'Above windows' }, { id: 'desktop', name: 'On the desktop' }])}
         {b.toggle('wander', 'Walks around')}

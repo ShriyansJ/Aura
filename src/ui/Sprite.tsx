@@ -16,15 +16,17 @@ interface Props {
   anim: Anim;
   scale: number;
   flip?: boolean;
+  /** How much faster than usual it moves. */
+  rate?: number;
   wear?: Wear[];
   /** A bowl, toy or bed in front of it. Bowls are shown at `level`, from full at 0 to empty at 4. */
   thing?: Thing | null | false;
   level?: number;
 }
 /** One looping animation from a character's sheet, with what it wears and uses. */
-export function Sprite({ id, anim, scale, flip, wear = [], thing, level = 0 }: Props) {
+export function Sprite({ id, anim, scale, flip, rate = 1, wear = [], thing, level = 0 }: Props) {
   const a = sheet.animations[anim];
-  const i = useSteps(a.frames, a.fps);
+  const i = useSteps(a.frames, a.fps * rate);
   const t = thing && sheet.things[thing];
   const cat = [...wear.toReversed().map((w) => layer(`wear/${w}`, a.row, i, scale)), layer(id, a.row, i, scale)];
   const size = { position: 'absolute', left: 0, bottom: 0, width: CW * scale, height: CH * scale, backgroundSize: `${CW * sheet.columns * scale}px auto`, imageRendering: 'pixelated' } as const;

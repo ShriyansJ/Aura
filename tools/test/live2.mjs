@@ -56,19 +56,20 @@ await sect('look', async () => {
 });
 await sect('companion', async () => {
   const spot = () => s.companion.js(`window.__TAURI_INTERNALS__.invoke('companion_spot')`);
-  await set({ monitors: null, companion: { wander: false, pos: null } }, 900);
+  const key = (await invoke('monitors_list'))[0].key; await set({ monitors: { [key]: { companion: null } }, companion: { wander: false, pos: null } }, 1500);
   const a = await spot();
   const p = await s.companion.at('[role=button]');
   // The pointer is measured against the screen, so a drag is a move in screen units.
-  await s.companion.js(`(()=>{const e=document.querySelector('[role=button]');const o=(t,x,y)=>e.dispatchEvent(new PointerEvent(t,{bubbles:true,button:0,pointerId:1,screenX:x,screenY:y}));e.setPointerCapture=()=>{};o('pointerdown',500,500);for(let i=1;i<=10;i++)o('pointermove',500+i*30,500-i*20);o('pointerup',800,300)})()`);
-  await sleep(700);
+  await s.companion.js(`(()=>{const e=document.querySelector('[role=button]');const o=(t,x,y)=>e.dispatchEvent(new PointerEvent(t,{bubbles:true,button:0,pointerId:1,screenX:x,screenY:y}));e.setPointerCapture=()=>{};o('pointerdown',500,500);for(let i=1;i<=10;i++)o('pointermove',500+i*30,500-i*20);window.__up=()=>o('pointerup',800,300)})()`);
+  await sleep(300);
   const b = await spot();
   ok('companion can be dragged', Math.abs(b.x - a.x - 300) < 30 && Math.abs(b.y - a.y + 200) < 30, `${a.x},${a.y} to ${b.x},${b.y}`);
+  await s.companion.js('__up()'); await sleep(1500); const low = await spot(); ok('and drops straight down when let go', Math.abs(low.x - b.x) < 4 && low.y >= a.y - 3, `${b.x},${b.y} to ${low.x},${low.y}`);
   ok('its place is saved', !!Object.values((await invoke('settings_get')).monitors)[0]?.companion?.pos);
   await set({ companion: { character: 'fox' } }, 500); await s.companion.shot(`${out}/fox.png`);
   const c = await spot(); await set({ companion: { followCursor: true } }, 3000); const d = await spot();
-  ok('companion follows the pointer', Math.hypot(d.x - c.x, d.y - c.y) > 40 || Math.hypot(d.cx - d.x - 130, d.cy - d.y - 250) < 200, `${c.x},${c.y} to ${d.x},${d.y}, pointer ${d.cx},${d.cy}`);
-  await set({ companion: { followCursor: false, character: null, wander: true }, monitors: null }, 800);
+  ok('companion follows the pointer', Math.abs(d.x - c.x) > 40 || Math.abs(d.cx - d.x - 130) < 200, `${c.x},${c.y} to ${d.x},${d.y}, pointer ${d.cx},${d.cy}`);
+  await set({ companion: { followCursor: false, character: null, wander: true }, monitors: { [key]: { companion: null } } }, 800);
 });
 await sect('config', async () => {
   const path = `${out}/export.json`;
