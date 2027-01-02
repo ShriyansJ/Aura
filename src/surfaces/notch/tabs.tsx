@@ -20,7 +20,7 @@ import { Cover, type ShelfItem } from '../../widgets/utility';
 
 export type TabId = 'call' | 'music' | 'sound' | 'timer' | 'tasks' | 'clipboard' | 'files' | 'more';
 export const tabs: { id: TabId; name: string; icon: Icon; /** Height of the open notch. */ h: number; view: () => ReactNode }[] = [
-  { id: 'call', name: 'Call', icon: Phone, h: 204, view: CallTab },
+  { id: 'call', name: 'Call', icon: Phone, h: 228, view: CallTab },
   { id: 'music', name: 'Music', icon: MusicNote, h: 146, view: MusicTab },
   { id: 'sound', name: 'Sound', icon: SpeakerHigh, h: 190, view: SoundTab },
   { id: 'timer', name: 'Focus timer', icon: Timer, h: 126, view: TimerTab },
@@ -97,15 +97,17 @@ function CallTab() {
   const time = duration(ms);
   return (
     <div className="flex h-full flex-col justify-between">
-      <div className="flex items-center gap-4">
-        {few.map((m) => (
-          <div key={m.id} className="w-15 flex-none text-center">
-            <span className="mx-auto block w-fit"><Face m={m} size={46} /></span>
-            <span className={`mt-1.5 block truncate text-[0.78rem] ${m.speaking ? 'font-[450]' : 'text-dim'}`}>{m.name}</span>
-          </div>
-        ))}
-        {all.length > few.length && <span className="text-dim">+{all.length - few.length}</span>}
-        <span className="ml-auto flex-none pr-1" title={[d.call.name, d.call.guild].filter(Boolean).join(', ')}><Dots text={time.length < 5 ? `0${time}` : time} height={28} /></span>
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
+        <div data-people className="flex items-center justify-center gap-4">
+          {few.map((m) => (
+            <div key={m.id} className="w-15 flex-none text-center">
+              <span className="mx-auto block w-fit"><Face m={m} size={46} /></span>
+              <span className={`mt-1.5 block truncate text-[0.78rem] ${m.speaking ? 'font-[450]' : 'text-dim'}`}>{m.name}</span>
+            </div>
+          ))}
+          {all.length > few.length && <span className="text-dim">+{all.length - few.length}</span>}
+        </div>
+        <span data-time className="flex-none" title={[d.call.name, d.call.guild].filter(Boolean).join(', ')}><Dots text={time.length < 5 ? `0${time}` : time} height={20} /></span>
       </div>
       <div className="flex gap-2">
         <button className={`${wide} ${d.mute || d.deaf ? '!bg-ink !text-tint' : ''}`} aria-pressed={d.mute} aria-label={d.mute ? 'Unmute' : 'Mute'} onClick={() => discordDo('mute')}>{d.mute || d.deaf ? <MicrophoneSlash size={17} /> : <Microphone size={17} />}{d.mute ? 'Unmute' : 'Mute'}</button>

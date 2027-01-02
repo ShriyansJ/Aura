@@ -1,6 +1,6 @@
 [package]
 name = "aura"
-version = "0.3.1"
+version = "0.3.2"
 description = "AURA desktop environment"
 edition = "2021"
 

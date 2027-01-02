@@ -132,6 +132,8 @@ await sect('discord', async () => {
   await send('SPEAKING_START', { user_id: '2' }); ok('speaking shows', await until(async () => (await d()).call.members[1].speaking)); await sleep(250);
   await desktop.shot(`${out}/discord.png`); await notch.shot(`${out}/notch-call.png`);
   await notch.mouse('mouseMoved', await notch.js('innerWidth/2'), 4); await sleep(900); await notch.shot(`${out}/notch-call-open.png`);
+  const off = await notch.js(`(()=>{const mid=(e)=>{const r=e.getBoundingClientRect();return r.left+r.width/2};const n=mid(document.querySelector('.notch'));const p=document.querySelector('[data-people]'),t=document.querySelector('[data-time]'),b=document.querySelector('[aria-label="Leave call"]').getBoundingClientRect();return [mid(p)-n,mid(t)-n,t.getBoundingClientRect().top-p.getBoundingClientRect().bottom,b.top-t.getBoundingClientRect().bottom]})()`);
+  ok('the people and the time sit in the middle, clear of the buttons', Math.abs(off[0]) < 1.5 && Math.abs(off[1]) < 1.5 && off[2] >= 6 && off[3] >= 6, off);
   ok('open notch names the channel', await notch.js(`!!document.querySelector('[title*="Lounge"]')`)); await notch.press('[aria-label="Mute"]');
   ok('mute reaches Discord', await until(async () => (await mock()).settings.mute) && await until(async () => (await d()).mute));
   await send('VOICE_STATE_CREATE', { voice_state: {}, user: { id: '4', username: 'kim' }, nick: 'Kim' }); await send('VOICE_STATE_DELETE', { voice_state: {}, user: { id: '2' } });
