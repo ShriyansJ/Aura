@@ -17,6 +17,7 @@ import { widgets } from '../widgets/registry';
 import { Thumb, useLibrary } from './gallery';
 import { settingsIndex, windowsPages } from './index';
 import { AppIcon } from './parts';
+import { Cover, played, useGames } from '../ui/games';
 
 export type Go = (page: string, line?: string, under?: string) => void;
 interface Hit {
@@ -50,6 +51,7 @@ function useHits(q: string, pages: { id: string; name: string; place: string }[]
   const plans = useRecords<Plan>('plan').rows;
   const boards = useRecords<{ name: string }>('board').rows;
   const links = useRecords<{ url: string; title: string }>('link').rows;
+  const games = useGames();
   const [installed, setInstalled] = useState<{ title: string; target: string }[]>([]);
   useEffect(() => {
     apps ??= call<{ title: string; target: string }[]>('apps_list');
@@ -109,7 +111,9 @@ function useHits(q: string, pages: { id: string; name: string; place: string }[]
     const groups: Group[] = [
       { name: 'Do this', hits: now },
       { name: 'Settings', hits: settings },
-      { name: 'Apps', hits: best(installed.map((a) => ({ key: a.target, title: a.title, about: 'Open', icon: <AppIcon target={a.target} className="size-8" />, score: fits(q, a.title, 'app open'), act: () => run('app_open', { target: a.target }) })), 5) },
+      { name: 'Games', hits: best((games ?? []).map((g) => ({ key: g.id, title: g.title, about: g.running ? 'Go to the game' : `Play. ${played(g)}`, icon: <span className="h-9 w-8 flex-none overflow-hidden rounded-md"><Cover g={g} name={false} /></span>, score: fits(q, g.title, `${g.from} game play`) * (g.hidden ? 0.8 : 1), act: () => run('game_play', { id: g.id }) })), 4) },
+      // Games are in the app list too, and one answer is enough.
+      { name: 'Apps', hits: best(installed.filter((a) => !games?.some((g) => g.title === a.title)).map((a) => ({ key: a.target, title: a.title, about: 'Open', icon: <AppIcon target={a.target} className="size-8" />, score: fits(q, a.title, 'app open'), act: () => run('app_open', { target: a.target }) })), 5) },
       { name: 'Tools', hits: best(tools.map((t) => ({ key: t.id, title: t.name, about: t.about, icon: <span className="size-8 flex-none"><Tile id={t.id} /></span>, score: fits(q, t.name, `${t.about} tool open`), act: () => run('tool_open', { id: t.id }) })), 3) },
       { name: 'Looks', hits: best(themes.map((t) => ({ key: t.id, title: t.name, about: s.theme === t.id ? 'In use' : 'Use this look', icon: <Thumb id={t.wallpaper} className={pic} />, score: fits(q, t.name, 'look theme'), act: () => applyTheme(t), stay: true })), 4) },
       { name: 'Wallpapers', hits: best(lib.list.map((w) => ({ key: w.id, title: w.title, about: lib.current === w.id ? 'In use' : w.video ? 'Use this video wallpaper' : 'Use this wallpaper', icon: <Thumb id={w.id} className={pic} />, score: fits(q, w.title, `${w.tags.join(' ')} wallpaper background`), act: () => lib.set({ id: w.id }), stay: true })), 4) },
@@ -133,7 +137,7 @@ function useHits(q: string, pages: { id: string; name: string; place: string }[]
     if (index.state === 'off' && q.length > 2) more.push({ key: 'index', title: 'Find files by name too', about: 'Needs a list of file names, which is off', icon: small(<FileIcon size={17} />), score: 1, act: () => go('tools', 'Index file names') });
     more.push({ key: 'web', title: `Search the web for “${q}”`, about: 'Opens Google in your browser', icon: small(<Globe size={17} />), score: 1, act: () => run('link_open', { url: `https://www.google.com/search?q=${encodeURIComponent(q)}` }) });
     return [...groups, { name: 'Elsewhere', hits: more }];
-  }, [q, s, lib.list, lib.current, screen, index.state, tasks.rows, plans, boards, links, installed, found]);
+  }, [q, s, lib.list, lib.current, screen, index.state, tasks.rows, plans, boards, links, installed, found, games]);
 }
 
 function Results({ q, pages, go, close, keys }: { q: string; pages: { id: string; name: string; place: string }[]; go: Go; close: () => void; keys: React.RefObject<(k: string) => void> }) {

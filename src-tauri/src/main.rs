@@ -11,6 +11,7 @@ mod discord;
 mod dock;
 mod files;
 mod focus;
+mod games;
 mod homes;
 mod http;
 mod leftovers;
@@ -383,6 +384,12 @@ fn main() {
             speed::speed_measure,
             speed::speed_machine,
             dock::app_open,
+            games::games_list,
+            games::game_cover,
+            games::game_play,
+            games::game_set,
+            games::game_add,
+            games::game_remove,
             settings_open,
             windows_restore,
             app_info,

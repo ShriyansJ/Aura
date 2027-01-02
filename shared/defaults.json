@@ -69,7 +69,8 @@
     "showFocus": true,
     "showClock": true,
     "showLyrics": true,
-    "showDiscord": true
+    "showDiscord": true,
+    "showGames": true
   },
   "dock": {
     "enabled": true,

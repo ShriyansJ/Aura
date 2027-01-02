@@ -158,6 +158,21 @@ function fetched<T>(initial: T, cmd: string, event: string) {
 export const notes = fetched<Note[] | null>(null, 'notify_list', 'notify:changed');
 export const appRules = fetched<AppRule[]>([], 'notify_apps', 'notify:apps');
 export const clips = fetched<Clip[] | null>(null, 'clip_list', 'clip:changed');
+export interface Game {
+  id: string;
+  title: string;
+  from: 'Steam' | 'Epic' | 'Riot' | 'Roblox' | 'Added';
+  /** Seconds since 1970. */
+  last: number | null;
+  minutes: number | null;
+  /** The time was counted by AURA, so it starts from when AURA first saw the game. */
+  counted: boolean;
+  favourite: boolean;
+  hidden: boolean;
+  added: boolean;
+  running: boolean;
+}
+export const games = fetched<Game[] | null>(null, 'games_list', 'games:changed');
 export const files = remote<{ state: 'off' | 'building' | 'checking' | 'ready'; count: number }>({ state: 'off', count: 0 }, () => call('files_state'), 'files:state');
 export const keysTaken = remote<string[]>([], () => call('hotkeys_taken'), 'hotkeys:taken');
 /** The screen recorder, and the website block. */

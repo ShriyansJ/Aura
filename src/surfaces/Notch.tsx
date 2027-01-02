@@ -3,7 +3,7 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { MicrophoneSlash, SpeakerSlash, Stop, Timer, X } from '@phosphor-icons/react';
 import { fileUrl, run } from '../lib/bridge';
 import { useLine, useLyrics } from '../lib/lyrics';
-import { discord, focus, media, moduleFor, patch, recording, shell, useEvent, useMonitor, useSettings, type Arrival } from '../lib/store';
+import { discord, focus, games, media, moduleFor, patch, recording, shell, useEvent, useMonitor, useSettings, type Arrival } from '../lib/store';
 import { clock, duration, useNow, useRunning } from '../lib/time';
 import { hex } from '../theme/theme';
 import { useLook } from '../theme/useLook';
@@ -45,6 +45,7 @@ export default function Notch() {
   const f = cfg.showFocus ? session : null;
   const call = cfg.showDiscord && (mode !== 'compact' || s.gaming.call) ? d.call : null;
   const callMs = useCallTime(d);
+  const playable = !!games.use()?.some((g) => !g.hidden) && cfg.showGames;
 
   const [over, setOver] = useState(false);
   const [peek, setPeek] = useState(false);
@@ -71,7 +72,7 @@ export default function Notch() {
   // The tab follows what is going on until one is chosen, and starts over the next time the notch opens.
   const [picked, pick] = useState<TabId | null>(null);
   const natural: TabId = call ? 'call' : t ? 'music' : f ? 'timer' : 'more';
-  const shown = tabs.filter((x) => x.id !== 'call' || call);
+  const shown = tabs.filter((x) => (x.id !== 'call' || call) && (x.id !== 'games' || playable));
   const tab = shown.find((x) => x.id === picked) ?? tabs.find((x) => x.id === natural)!;
   useEffect(() => {
     if (open) return;

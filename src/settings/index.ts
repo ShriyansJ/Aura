@@ -61,6 +61,7 @@ const pages: Record<string, Entry[]> = {
     ['Focus session', 'notch timer', flip('notch.showFocus', 'In the notch')],
     ['Lyrics', 'notch song words', flip('notch.showLyrics', 'In the notch')],
     ['Discord call', 'notch voice', flip('notch.showDiscord', 'In the notch')],
+    ['Games', 'notch play launcher', flip('notch.showGames', 'In the notch')],
     ['Date and time', 'notch clock', flip('notch.showClock', 'In the notch')],
     ['Position across the screen', 'notch left right move middle'],
     ['Width', 'notch size bigger wider', { about: 'Of the notch' }],
@@ -169,6 +170,12 @@ const pages: Record<string, Entry[]> = {
     ['Pause when covered', 'performance widgets effects stop', flip('performance.pauseWhenCovered')],
     ['Effects frame rate', 'fps smooth performance'],
     ['High performance', 'power plan turbo boost battery', { under: 'Power plan' }],
+  ],
+  games: [
+    ['Games on the desktop', 'launcher widget play'],
+    ['Games in the notch', 'launcher tab play', flip('notch.showGames')],
+    ['Your games', 'launcher library steam epic riot fortnite valorant roblox play hide favourite'],
+    ['Add a game', 'launcher minecraft other'],
   ],
   gaming: [
     ['Turn on automatically', 'gaming mode game fullscreen', flip('gaming.auto', 'Gaming mode')],

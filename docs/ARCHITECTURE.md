@@ -85,6 +85,7 @@ what differs from the defaults, so new settings appear without migrations.
 | 11 | Notifications | `notifications.rs` | `surfaces/Toasts`, widget, notch | 3 |
 | 12 | Productivity | `focus.rs`, `files.rs`, `clipboard.rs`, `pictures.rs`, `vision.rs`, `reminders.rs`, `tools.rs` | `apps/` | 2 (focus), 4 |
 | 13 | Windows utilities | `system.rs`, `mixer.rs`, `quick.rs`, `power.rs`, `storage.rs`, `programs.rs`, `leftovers.rs`, `record.rs`, `blocker.rs`, `shelf.rs` | `apps/` | 5 |
+| 13b | Games | `games.rs`, `homes.rs` | `ui/games.tsx`, `widgets/games.tsx`, `settings/games.tsx`, notch tab | 7 |
 | 14 | Settings manager | `store.rs` | `settings/` | 1 |
 | 14b | Search box | `dock.rs`, `files.rs` | `settings/find.tsx`, `settings/index.ts` | 7 |
 | 14c | Backups | `backup.rs` | `settings/backups.tsx` | 7 |

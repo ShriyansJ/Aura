@@ -55,6 +55,7 @@ export function Options({ kind, config, onChange }: { kind: string; config: Reco
       </>
     ),
     focus: () => <>{([['work', 'Focus', 90], ['short', 'Short break', 30], ['long', 'Long break', 60], ['custom', 'Custom', 180]] as const).map(([k, n, max]) => <Row key={k} name={`${n}: ${s.focus[k]} min`}><div className="w-24"><Slider label={n} value={s.focus[k]} min={1} max={max} onChange={(v) => patch({ focus: { [k]: v } })} /></div></Row>)}</>,
+    games: () => <Segmented label="Style" value={config.style ?? 'covers'} options={[{ id: 'covers', name: 'Covers' }, { id: 'list', name: 'List' }]} onChange={(style) => set({ style })} />,
     habits: () => <Row name="Four-week history"><Toggle label="Four-week history" on={!!config.history} onChange={(history) => set({ history })} /></Row>,
   };
   return (

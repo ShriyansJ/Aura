@@ -282,6 +282,10 @@ impl Store {
         Ok(())
     }
 
+    pub fn delete_record(&self, kind: &str, id: &str) -> Res<()> {
+        self.db.lock().execute("DELETE FROM records WHERE id=?1 AND kind=?2", [id, kind]).map(|_| ()).map_err(err)
+    }
+
     /// Lyrics seen before. "None found" is believed for two weeks, since people keep adding them.
     pub fn lyrics_cached(&self, key: &str) -> Option<(Option<String>, Option<String>, bool)> {
         self.db
@@ -535,11 +539,7 @@ pub fn canvas_delete(store: State<Store>, id: String) -> Res<()> {
 
 #[tauri::command(async)]
 pub fn record_delete(app: AppHandle, store: State<Store>, kind: String, id: String) -> Res<()> {
-    store
-        .db
-        .lock()
-        .execute("DELETE FROM records WHERE id=?1 AND kind=?2", [&id, &kind])
-        .map_err(err)?;
+    store.delete_record(&kind, &id)?;
     changed(&app, kind)
 }
 

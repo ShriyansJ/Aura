@@ -1,6 +1,6 @@
 import { feed } from '../../lib/cat';
 import { useEffect, useState, type ReactNode } from 'react';
-import { CheckCircle, CirclesFour, Circle, ClipboardText, FileText, Folder, Headphones, Heart, House, Lightning, ListChecks, Microphone, MicrophoneSlash, MusicNote, Palette, Pause, Phone, PhoneDisconnect, Play, Record, SkipBack, SkipForward, SpeakerHigh, SpeakerSlash, Stop, Timer, type Icon } from '@phosphor-icons/react';
+import { CheckCircle, CirclesFour, Circle, ClipboardText, FileText, Folder, GameController, Headphones, Heart, House, Lightning, ListChecks, Microphone, MicrophoneSlash, MusicNote, Palette, Pause, Phone, PhoneDisconnect, Play, Record, SkipBack, SkipForward, SpeakerHigh, SpeakerSlash, Stop, Timer, type Icon } from '@phosphor-icons/react';
 import { clipText, useCopied } from '../../apps/Clipboard';
 import type { Power } from '../../apps/Quick';
 import { startRecording } from '../../apps/Record';
@@ -13,12 +13,13 @@ import { themes } from '../../theme/theme';
 import { Face } from '../../ui/call';
 import { Pill } from '../../ui/controls';
 import { Dots } from '../../ui/Dots';
+import { Poster, useGames } from '../../ui/games';
 import { brief, micIcon, ProgramIcon, speakerIcon, useMixer } from '../../ui/mixer';
 import { Art, usePosition } from '../../ui/music';
 import { modeName, modes, startFocus, useLeft } from '../../widgets/focus';
 import { Cover, type ShelfItem } from '../../widgets/utility';
 
-export type TabId = 'call' | 'music' | 'sound' | 'timer' | 'tasks' | 'clipboard' | 'files' | 'more';
+export type TabId = 'call' | 'music' | 'sound' | 'timer' | 'tasks' | 'clipboard' | 'files' | 'games' | 'more';
 export const tabs: { id: TabId; name: string; icon: Icon; /** Height of the open notch. */ h: number; view: () => ReactNode }[] = [
   { id: 'call', name: 'Call', icon: Phone, h: 228, view: CallTab },
   { id: 'music', name: 'Music', icon: MusicNote, h: 146, view: MusicTab },
@@ -27,6 +28,7 @@ export const tabs: { id: TabId; name: string; icon: Icon; /** Height of the open
   { id: 'tasks', name: 'Today', icon: ListChecks, h: 196, view: TasksTab },
   { id: 'clipboard', name: 'Clipboard', icon: ClipboardText, h: 196, view: ClipTab },
   { id: 'files', name: 'File shelf', icon: Folder, h: 156, view: FilesTab },
+  { id: 'games', name: 'Games', icon: GameController, h: 196, view: GamesTab },
   { id: 'more', name: 'More', icon: CirclesFour, h: 134, view: MoreTab },
 ];
 
@@ -235,6 +237,17 @@ function FilesTab() {
         </li>
       ))}
     </ul>
+  );
+}
+
+/* Games -------------------------------------------------------------------------------------------------- */
+
+function GamesTab() {
+  const all = useGames()?.filter((g) => !g.hidden);
+  return (
+    <div className="flex h-full gap-2.5 overflow-x-auto overflow-y-hidden px-0.5 py-1 [scrollbar-width:none]" onWheel={(e) => (e.currentTarget.scrollLeft += e.deltaY)}>
+      {all?.map((g) => <Poster key={g.id} g={g} className="h-full flex-none !rounded-xl" />)}
+    </div>
   );
 }
 

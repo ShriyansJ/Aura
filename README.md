@@ -69,11 +69,15 @@ One lives on your dock. It walks about, naps, works while you focus, celebrates 
 - Click the date for the month, with your plans for each day.
 - It can stand in for the Windows taskbar, which comes back when AURA closes, even after a crash.
 
+## Games
+
+AURA finds what you have installed from Steam, Epic, Riot and Roblox, and starts it with one click from a widget, the notch or the search box. Steam covers, hours and when you last played come from Steam's own files on your PC, so nothing is looked up online. Anything else can be added by hand.
+
 ## Widgets
 
-Twenty-six of them, moved and resized freely:
+Twenty-seven of them, moved and resized freely:
 
-> Clock · Weather · Music · Lyrics · Spotify · Messages · Notifications · Discord call · Focus timer · Tasks · Habits · Week planner · Reminders · Clipboard · Water · Countdown · Moon · Calendar · Photos · Notes · System · Volume · Storage · File shelf · Reading list · Battery
+> Clock · Weather · Music · Lyrics · Spotify · Messages · Notifications · Discord call · Focus timer · Tasks · Habits · Week planner · Reminders · Clipboard · Water · Countdown · Moon · Calendar · Photos · Notes · System · Volume · Storage · File shelf · Reading list · Battery · Games
 
 ## Search and backups
 

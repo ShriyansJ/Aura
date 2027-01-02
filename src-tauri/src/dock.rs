@@ -186,6 +186,7 @@ pub fn scan(app: &AppHandle) {
     if *cur != next {
         *cur = next.clone();
         drop(cur);
+        crate::games::watch(app, &next);
         let _ = app.emit("dock:running", next);
     }
 }
@@ -417,9 +418,19 @@ pub fn window_close(hwnd: isize) -> Res<()> {
     unsafe { PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0)).map_err(err) }
 }
 
-/// Pins a file, folder, shortcut or installed app.
-#[tauri::command(async)]
-pub fn dock_pin(app: AppHandle, store: State<Store>, target: String, title: String) -> Res<()> {
+/// Brings a window of a running program forward.
+pub fn window_front(hwnd: isize) -> Res<()> {
+    let h = HWND(hwnd as *mut _);
+    if !is_known_window(h) {
+        return Err("That window has closed.".into());
+    }
+    bring_to_front(h);
+    Ok(())
+}
+
+/// The pin for a file, folder, shortcut or installed app: what starts it, its name, and how to know it when it runs.
+pub fn pin_for(target: &str, title: &str) -> Value {
+    let (target, title) = (target.to_string(), title.to_string());
     // What is running has been looked up already, with what its window says about itself.
     let running = RUNNING.lock().iter().find(|r| r.exe == target && r.name == title).and_then(|r| r.home.clone());
     let listed = target.strip_prefix(r"shell:AppsFolder\").filter(|t| homes::launcher(t)).map(String::from);
@@ -432,11 +443,17 @@ pub fn dock_pin(app: AppHandle, store: State<Store>, target: String, title: Stri
     };
     let target = store_app(&target).unwrap_or(target);
     let is_app = target.starts_with(r"shell:AppsFolder\");
+    home.map_or_else(|| item(if is_app { "app" } else { "path" }, &title, &target), |h| home_item(&h, &title))
+}
+
+/// Pins a file, folder, shortcut or installed app.
+#[tauri::command(async)]
+pub fn dock_pin(app: AppHandle, store: State<Store>, target: String, title: String) -> Res<()> {
     let own = tool(&target);
-    if own.is_none() && home.is_none() && !is_app && !Path::new(&target).exists() {
+    if own.is_none() && !target.starts_with(r"shell:AppsFolder\") && !Path::new(&target).exists() {
         return Err("That file does not exist.".into());
     }
-    let new = own.or_else(|| home.map(|h| home_item(&h, &title))).unwrap_or_else(|| item(if is_app { "app" } else { "path" }, &title, &target));
+    let new = own.unwrap_or_else(|| pin_for(&target, &title));
     let mut items = store.get("/dock/items").as_array().cloned().unwrap_or_default();
     if items.iter().any(|i| i["id"] == new["id"]) {
         return Ok(());

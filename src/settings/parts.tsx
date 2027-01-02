@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { Icon } from '@phosphor-icons/react';
-import { call, fileUrl } from '../lib/bridge';
+import { open } from '@tauri-apps/plugin-dialog';
+import { Plus, type Icon } from '@phosphor-icons/react';
+import { call, fileUrl, report } from '../lib/bridge';
 import { monitors, patch, useSettings, type Settings } from '../lib/store';
 import { Segmented, Slider, Toggle } from '../ui/controls';
 
@@ -46,6 +47,28 @@ export function AppIcon({ target, className = 'size-5.5' }: { target: string; cl
     return () => void (live = false);
   }, [target]);
   return src ? <img src={src} alt="" className={`flex-none ${className}`} /> : <span className={`flex-none rounded bg-fill2 ${className}`} />;
+}
+
+/** Everything in the Start menu, or a file chosen by hand. */
+export function AppPicker({ onPick, folders }: { onPick: (target: string, title: string) => void; folders?: boolean }) {
+  const [list, set] = useState<{ title: string; target: string }[] | null>(null);
+  const [q, setQ] = useState('');
+  useEffect(() => void call<any>('apps_list').then(set, report), []);
+  const hits = list?.filter((a) => a.title.toLowerCase().includes(q.toLowerCase())) ?? [];
+  const browse = (directory: boolean) => void open({ directory }).then((p) => p && onPick(p, '')).catch(report);
+  return (
+    <div className="py-3">
+      <div className="mb-2 flex gap-2">
+        <input className="field !w-64" aria-label="Search installed apps" placeholder="Search installed apps" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="btn" onClick={() => browse(false)}>Choose a file</button>
+        {folders && <button className="btn" onClick={() => browse(true)}>Choose a folder</button>}
+      </div>
+      <div className="menu h-56 overflow-auto !px-0">
+        {!list && <p className="p-2 text-dim">Reading installed apps</p>}
+        {hits.slice(0, 80).map((a) => <button key={a.target} onClick={() => onPick(a.target, a.title)}><AppIcon target={a.target} /><span className="truncate">{a.title}</span><Plus className="ml-auto text-dim" /></button>)}
+      </div>
+    </div>
+  );
 }
 
 /** One numbered instruction of a setup done outside AURA. */

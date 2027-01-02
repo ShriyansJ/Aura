@@ -166,7 +166,7 @@ await sect('looks', async () => {
   await set({ gaming: { call: false } }); await sleep(400); ok('the call can be left out of games', (await notch.js(`document.querySelectorAll('.notch [title]').length`)) === 0); await set({ gaming: { call: true, notch: 'hide' } });
   await shell(false); await desktop.shot(`${out}/desk.png`);
   await invoke('settings_open', { page: 'notifications' }); await sleep(1500); const w = (await surfaces()).settings; await set({ notifications: { enabled: true } });
-  for (const p of ['notifications', 'messages', 'discord', 'music', 'gaming']) { await invoke('settings_open', { page: p }); await sleep(450); ok(`the ${p} page opens`, await w.js(`document.querySelector('main [role=tab][aria-selected=true]')?.textContent.toLowerCase()==='${p}'`), await w.js(`document.querySelector('main header')?.innerText`)); await w.shot(`${out}/set-${p}.png`, false); }
+  for (const p of ['notifications', 'messages', 'discord', 'music', 'gaming']) { await invoke('settings_open', { page: p }); await sleep(450); ok(`the ${p} page opens`, await w.js(`document.querySelector('main [role=tab][aria-selected=true]')?.textContent.toLowerCase()==='${p === 'gaming' ? 'while playing' : p}'`), await w.js(`document.querySelector('main header')?.innerText`)); await w.shot(`${out}/set-${p}.png`, false); }
   if (w.logs.length) ok('settings console clean', false, w.logs[0].slice(0, 300));
   await w.js(`document.querySelector('[aria-label="Close"]').click()`).catch(() => {});
   writeFileSync(`${tmp}/cmd.txt`, 'quit'); await invoke('discord_do', { action: 'sign-out' });

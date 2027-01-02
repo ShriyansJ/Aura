@@ -51,7 +51,7 @@ describe('the index of settings', () => {
   /** Where each page is written. */
   const source: Record<string, [string, string[]][]> = {
     general: [['Settings', ['General']], ['updates', ['Updates']], ['backups', ['Backups']]], tools: [['tools', ['Tools']]], desktop: [['Settings', ['DesktopPage']]], notch: [['Settings', ['Notch']]], dock: [['Settings', ['Dock']]],
-    gaming: [['Settings', ['Gaming']]], performance: [['Settings', ['Performance', 'PowerPlan']], ['speed', ['SpeedCheck']]], system: [['Settings', ['System']]], appearance: [['Settings', ['Appearance']]], widgets: [['Settings', ['Widgets']]], about: [['Settings', ['About']]],
+    games: [['games', ['GamesPage']]], gaming: [['Settings', ['Gaming']]], performance: [['Settings', ['Performance', 'PowerPlan']], ['speed', ['SpeedCheck']]], system: [['Settings', ['System']]], appearance: [['Settings', ['Appearance']]], widgets: [['Settings', ['Widgets']]], about: [['Settings', ['About']]],
     focus: [['focus', ['FocusPage']]], companion: [['cat', ['CatPage', 'Things']]], themes: [['looks', ['Pointers', 'OnDesktop', 'LooksPage']]], wallpapers: [['gallery', ['Wallpapers']]], materials: [['gallery', ['Materials']]],
     music: [['connections', ['Music']], ['spotify', ['SpotifyAccount']]], discord: [['connections', ['Discord']]], messages: [['connections', ['Messages', 'Source']]], notifications: [['connections', ['Notifications', 'Source', 'Apps']]],
   };

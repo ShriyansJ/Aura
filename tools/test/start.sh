@@ -15,7 +15,7 @@ export AURA_SPOTIFY_URL=http://127.0.0.1:9397 AURA_UPDATE_URL=http://127.0.0.1:9
 bash tools/test/clips.sh
 hide() { powershell -NoProfile -ExecutionPolicy Bypass -File tools/test/hidden.ps1 -Command "$1"; }
 [ -n "$AURA_VISIBLE" ] || export AURA_HANDS_OFF=1
-mkdir -p tools/out/files tools/out/temp tools/out/steam; export AURA_STEAM_ROOT="$R\\tools\\out\\steam"; export AURA_TEMP_ROOT="$R\\tools\\out\\temp"; export AURA_LEFT_ROOT="$R\\tools\\out\\left"; export AURA_FILES_ROOT="$R\\tools\\out\\files"
+mkdir -p tools/out/epic tools/out/files tools/out/temp tools/out/steam; export AURA_STEAM_ROOT="$R\\tools\\out\\steam"; export AURA_EPIC_ROOT="$R\\tools\\out\\epic"; export AURA_TEMP_ROOT="$R\\tools\\out\\temp"; export AURA_LEFT_ROOT="$R\\tools\\out\\left"; export AURA_FILES_ROOT="$R\\tools\\out\\files"
 export AURA_MEDIA_ONLY=player.exe AURA_NOTIFY_ONLY=Aura.Test. AURA_DISCORD_PIPE='\\.\pipe\aura-mock-' AURA_DISCORD_TOKEN_URL=http://127.0.0.1:9390/token
 hide "\"$R\\src-tauri\\target\\debug\\aura.exe\"" &
 P=$(cygpath -w /tmp)\\aura-player; rm -rf /tmp/aura-player; mkdir -p /tmp/aura-player

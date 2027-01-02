@@ -69,19 +69,37 @@ fn steam(exe: &str) -> Option<Home> {
     None
 }
 
-/// A game from the Epic Games Launcher, which keeps one small file for each.
-fn epic(exe: &str, manifests: &Path) -> Option<Home> {
-    for f in std::fs::read_dir(manifests).ok()?.flatten().filter(|f| f.path().extension().is_some_and(|e| e == "item")) {
-        let Some(v) = std::fs::read_to_string(f.path()).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) else { continue };
+pub struct EpicGame {
+    pub target: String,
+    pub title: String,
+    pub folder: String,
+    pub exe: String,
+}
+
+/// Where the Epic Games Launcher keeps one small file for each game.
+pub fn manifests() -> PathBuf {
+    let test = cfg!(debug_assertions).then(|| std::env::var("AURA_EPIC_ROOT").ok()).flatten();
+    test.map_or_else(|| PathBuf::from(std::env::var("ProgramData").unwrap_or_default()).join(r"Epic\EpicGamesLauncher\Data\Manifests"), PathBuf::from)
+}
+
+pub fn epic_games(manifests: &Path) -> Vec<EpicGame> {
+    let read = |p: PathBuf| {
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(p).ok()?).ok()?;
         let s = |k: &str| v[k].as_str().filter(|s| !s.is_empty());
         // Extra content and engine plugins have entries of their own, in the same folder as what they belong to.
-        if v["bIsApplication"] != true || s("LaunchExecutable").is_none() || !s("InstallLocation").is_some_and(|d| inside(exe, d)) {
-            continue;
+        if v["bIsApplication"] != true {
+            return None;
         }
+        let (folder, run) = (s("InstallLocation")?, s("LaunchExecutable")?);
         let id = [s("CatalogNamespace")?, s("CatalogItemId")?, s("AppName")?].join("%3A");
-        return Some(Home { target: format!("com.epicgames.launcher://apps/{id}?action=launch&silent=true"), title: s("DisplayName")?.into(), exe: None, icon: exe.into() });
-    }
-    None
+        Some(EpicGame { target: format!("com.epicgames.launcher://apps/{id}?action=launch&silent=true"), title: s("DisplayName")?.into(), folder: folder.into(), exe: format!("{folder}\\{run}").replace('/', "\\") })
+    };
+    std::fs::read_dir(manifests).into_iter().flatten().flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "item")).filter_map(read).collect()
+}
+
+fn epic(exe: &str, manifests: &Path) -> Option<Home> {
+    let g = epic_games(manifests).into_iter().find(|g| inside(exe, &g.folder))?;
+    Some(Home { target: g.target, title: g.title, exe: None, icon: exe.into() })
 }
 
 fn from_link(l: &Link, own: bool) -> Home {
@@ -172,7 +190,7 @@ fn read_links() -> Vec<Link> {
 
 static LINKS: Mutex<Option<(Instant, Arc<Vec<Link>>)>> = Mutex::new(None);
 /// The Start menu's shortcuts, read again when the last reading is older than `age`.
-fn links(age: Duration) -> Arc<Vec<Link>> {
+pub fn links(age: Duration) -> Arc<Vec<Link>> {
     let mut l = LINKS.lock();
     match &*l {
         Some((t, v)) if t.elapsed() < age => v.clone(),
@@ -188,8 +206,7 @@ pub fn find(exe: &str, aumid: Option<&str>, says: Option<(&str, &str)>) -> Optio
     look(exe, aumid, says, Duration::from_secs(600))
 }
 fn look(exe: &str, aumid: Option<&str>, says: Option<(&str, &str)>, age: Duration) -> Option<Home> {
-    let manifests = PathBuf::from(std::env::var("ProgramData").unwrap_or_default()).join(r"Epic\EpicGamesLauncher\Data\Manifests");
-    choose(exe, aumid, says, &links(age), &manifests)
+    choose(exe, aumid, says, &links(age), &manifests())
 }
 
 /// For a pin made from a file. A program that has moved since is looked for by its file name.

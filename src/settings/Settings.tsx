@@ -21,10 +21,11 @@ import { Materials, Thumb, Wallpapers } from './gallery';
 import { LooksPage } from './looks';
 import { CatPage } from './cat';
 import { FocusPage } from './focus';
+import { GamesPage } from './games';
 import { Updates } from './updates';
 import { Backups } from './backups';
 import { Find, type Go } from './find';
-import { AppIcon, bind, Confirm, Group, Line, MonitorPick, pct, px } from './parts';
+import { AppPicker, bind, Confirm, Group, Line, MonitorPick, pct, px } from './parts';
 import { SpeedCheck } from './speed';
 
 const TIMES = (n: number) => `${n.toFixed(2).replace(/0$/, '')}x`;
@@ -167,6 +168,7 @@ function Notch() {
         {b.toggle('showFocus', 'Focus session')}
         {b.toggle('showLyrics', 'Lyrics', 'Needs lyrics to be on under Music.')}
         {b.toggle('showDiscord', 'Discord call', 'Needs a connection under Discord.')}
+        {b.toggle('showGames', 'Games', 'Once some are found on this PC.')}
         {b.toggle('showClock', 'Date and time')}
       </Group>
       <Group title="Shape and movement">
@@ -181,27 +183,6 @@ function Notch() {
   );
 }
 
-function AppPicker() {
-  const [list, set] = useState<{ title: string; target: string }[] | null>(null);
-  const [q, setQ] = useState('');
-  useEffect(() => void call<any>('apps_list').then(set, report), []);
-  const hits = list?.filter((a) => a.title.toLowerCase().includes(q.toLowerCase())) ?? [];
-  const pin = (target: string, title: string) => void call('dock_pin', { target, title }).catch(report);
-  const browse = (directory: boolean) => void open({ directory }).then((p) => p && pin(p, '')).catch(report);
-  return (
-    <div className="py-3">
-      <div className="mb-2 flex gap-2">
-        <input className="field !w-64" aria-label="Search installed apps" placeholder="Search installed apps" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn" onClick={() => browse(false)}>Choose a file</button>
-        <button className="btn" onClick={() => browse(true)}>Choose a folder</button>
-      </div>
-      <div className="menu h-56 overflow-auto !px-0">
-        {!list && <p className="p-2 text-dim">Reading installed apps</p>}
-        {hits.slice(0, 80).map((a) => <button key={a.target} onClick={() => pin(a.target, a.title)}><AppIcon target={a.target} /><span className="truncate">{a.title}</span><Plus className="ml-auto text-dim" /></button>)}
-      </div>
-    </div>
-  );
-}
 function Dock() {
   const s = useSettings();
   const b = bind('dock', s);
@@ -234,7 +215,7 @@ function Dock() {
         {b.slider('opacity', 'Opacity', 0, 1, 0.01, pct, look.material.opacity)}
         {b.slider('blur', 'Blur', 0, 60, 1, px, look.material.blur)}
       </Group>
-      <Group title="Add to the dock"><AppPicker /></Group>
+      <Group title="Add to the dock"><AppPicker folders onPick={(target, title) => void call('dock_pin', { target, title }).catch(report)} /></Group>
     </>
   );
 }
@@ -259,7 +240,7 @@ function Gaming() {
   );
 }
 
-/** Shown under Gaming and Performance, since people look for it in both. */
+/** Shown under Games and Performance, since people look for it in both. */
 function PowerPlan() {
   const s = useSettings();
   const b = bind('performance', s);
@@ -330,7 +311,8 @@ const places: [string, Page[]][] = [
   ['Widgets', [['widgets', 'Widgets', Widgets]]],
   ['Looks', [['themes', 'Looks', LooksPage], ['wallpapers', 'Wallpapers', Wallpapers], ['materials', 'Glass', Materials], ['appearance', 'Details', Appearance]]],
   ['Connect', [['music', 'Music', Music], ['discord', 'Discord', Discord], ['messages', 'Messages', Messages], ['notifications', 'Notifications', Notifications]]],
-  ['Boost', [['performance', 'Performance', Performance], ['gaming', 'Gaming', Gaming], ['system', 'System', System]]],
+  ['Games', [['games', 'Library', GamesPage], ['gaming', 'While playing', Gaming]]],
+  ['Boost', [['performance', 'Performance', Performance], ['system', 'System', System]]],
 ];
 const everyPage = places.flatMap(([place, pages]) => pages.map(([id, name]) => ({ id, name, place })));
 const known = (id?: string | null) => places.some(([, pages]) => pages.some((p) => p[0] === id));

@@ -1,6 +1,6 @@
 # AURA checklist
 
-Every feature in the brief, with its real state. Updated 1 January 2027.
+Every feature in the brief, with its real state. Updated 2 January 2027.
 
 - **Done**: works, and was exercised in the running app.
 - **Partial**: some of it works. The note says what is missing.
@@ -60,11 +60,11 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 
 | Feature | State | Note |
 |---|---|---|
-| Notch: eight tabs for call, music, sound, timer, tasks, clipboard, files and more | Done | The call tab only during a call |
+| Notch: nine tabs for call, music, sound, timer, tasks, clipboard, files, games and more | Done | The call tab only during a call, the games tab only when there are some |
 | Notch: thins to a line over a maximised program | Done | Not during a call or a recording |
 | Notch: live lyrics | Done | |
 | Notch: notifications with sender, preview and dismiss | Done | Chosen under Notifications, Show in |
-| Notch: Discord call, who is speaking, mute, deafen, leave | Partial | Works against a stand-in for Discord, not yet a real call |
+| Notch: Discord call, who is speaking, mute, deafen, leave | Done | Tested against a stand-in for Discord, and seen in a real call. Mute, deafen and leave were only pressed against the stand-in |
 | Dock: pins, running apps, menus, reorder, magnify, four edges, auto-hide | Done | |
 | Dock: hides while a program is maximised, returns when the pointer reaches the edge | Done | Tested with AURA's own window and with another program's |
 | Dock: starting a pinned app, switching to an open one | Done | Store apps pinned by their file are turned into pins to the app. The lookup is tested, the click was not. Steam, and games from Steam, Epic and Riot, are pinned as what starts them: the lookup was checked against a real PC, starting them was not |
@@ -137,9 +137,20 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 | Website blocking: now, by schedule, in focus sessions | Partial | Rules tested in a real browser. The switch to your real proxy setting was only tested by writing back its own value. Does not apply to browsers or VPNs with their own proxy |
 | Gaming mode: notifications held back, priority only, or shown | Partial | The rules are tested. No notification was sent during a real game |
 | Gaming mode: notch hidden in games | Done | The default. Seen with the fullscreen state switched on by the test |
-| Gaming mode: Discord call and music in the small notch | Done | A choice in Settings → Boost → Gaming. Draws nothing when there is nothing to show. Seen with the fullscreen state switched on by the test |
+| Gaming mode: Discord call and music in the small notch | Done | A choice in Settings → Games → While playing. Draws nothing when there is nothing to show. Seen with the fullscreen state switched on by the test |
 | Gaming mode: dock hides, notch ignores clicks | Done | Tested with a fullscreen window, not a game. Nothing can draw over exclusive fullscreen |
 | Performance mode: high performance power plan, always or in games | Partial | The rules and the plan list are tested. The plan was not really switched |
+
+## Games
+
+| Feature | State | Note |
+|---|---|---|
+| Installed games from Steam, Epic, Riot and Roblox, found by themselves | Done | Checked against a real PC for Steam, Riot and Roblox, and with made-up files for Epic. Xbox, GOG, EA, Ubisoft and Battle.net games have to be added by hand |
+| Steam covers, last played and hours | Done | Read from Steam's own files on this PC. Nothing is looked up online. Other games show their icon |
+| Playing one from the widget, the notch, the search box or settings | Partial | Each click was followed up to handing the game's address to Windows. No real game was started by a test |
+| Going to a game that is already open, and marking it as playing | Partial | Tested with a small Windows program in place of a game |
+| Hours for games outside Steam | Partial | Counted by AURA while it runs, from when it first sees the game |
+| Favourites, hiding, adding your own | Done | Programs from Steam that are not games are left out by themselves, and can be shown |
 
 ## Settings
 

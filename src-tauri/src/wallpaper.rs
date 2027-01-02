@@ -60,7 +60,7 @@ impl Drop for Com {
     }
 }
 
-fn data_dir(app: &AppHandle, sub: &str) -> Res<PathBuf> {
+pub fn data_dir(app: &AppHandle, sub: &str) -> Res<PathBuf> {
     let d = app.path().app_local_data_dir().map_err(err)?.join(sub);
     std::fs::create_dir_all(&d).map_err(err)?;
     Ok(d)
@@ -124,7 +124,7 @@ pub fn compose(img: &DynamicImage, w: u32, h: u32, fit: &str, focus: (f64, f64),
     }
 }
 
-fn save_jpeg(img: &RgbImage, path: &Path, quality: u8) -> Res<()> {
+pub fn save_jpeg(img: &RgbImage, path: &Path, quality: u8) -> Res<()> {
     // Write then rename, so a crash never leaves a half-written wallpaper behind.
     let tmp = path.with_extension("tmp");
     let f = std::io::BufWriter::new(std::fs::File::create(&tmp).map_err(err)?);
@@ -132,7 +132,7 @@ fn save_jpeg(img: &RgbImage, path: &Path, quality: u8) -> Res<()> {
     std::fs::rename(&tmp, path).map_err(err)
 }
 
-fn open_image(path: &Path) -> Res<DynamicImage> {
+pub fn open_image(path: &Path) -> Res<DynamicImage> {
     image::ImageReader::open(path)
         .and_then(|r| r.with_guessed_format())
         .map_err(|e| format!("Could not open {}: {e}", path.display()))?
