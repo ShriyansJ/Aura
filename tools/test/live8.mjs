@@ -66,8 +66,8 @@ await sect('notch', async () => {
   await notch.press('[role=tab][aria-label="Focus timer"]'); await sleep(400); await notch.press('[aria-label^="Start Focus"]'); ok('a session starts', await until(async () => (await invoke('focus_get'))?.mode === 'work')); await until(() => notch.at('[aria-label="End session"]')); await notch.press('[aria-label="End session"]'); ok('and ends', await until(async () => !(await invoke('focus_get'))));
   const look = (await invoke('settings_get')).theme; await notch.press('[role=tab][aria-label="More"]'); await sleep(400);
   await notch.press('[aria-label="Another of the 18 looks"]'); ok('New look changes the look', await until(async () => (await invoke('settings_get')).theme !== look)); await set({ theme: look });
-  await sleep(300); await notch.press('[aria-label="Feed cat"]'); const anim = () => companion.js(`(()=>{const e=document.querySelector('[style*="companions"]');return e.style.backgroundPositionY})()`);
-  ok('Feed cat gets it eating', await until(async () => /-8(16|\d\d)/.test(await anim())), await anim()); await sleep(400); await companion.shot(`${out}/eat.png`); ok('and it says thank you', await until(async () => /Thank you/.test(await text(companion)), 8000));
+  await sleep(300); await notch.press('[aria-label="Feed cat"]'); const anim = () => companion.js(`document.querySelector('[data-cat]').dataset.cat`);
+  ok('Feed cat gets it eating', await until(async () => /sniff|eat/.test(await anim())), await anim()); await sleep(400); await companion.shot(`${out}/eat.png`); ok('and it says thank you', await until(async () => /Thank you/.test(await text(companion)), 13000));
   await notch.mouse('mouseMoved', 5, 270); ok('it closes again', await until(() => notch.js(`document.querySelector('.notch').dataset.open==='false'`)));
   ok('without errors', notch.logs.length === errors && !companion.logs.length, [notch.logs, companion.logs]);
 });

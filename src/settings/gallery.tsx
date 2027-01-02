@@ -140,7 +140,7 @@ export function Wallpapers() {
         {base.engine === 'aura' && cfg.fit === 'crop' && current && <Crop id={current} cfg={cfg} set={set} />}
       </Group>
       {we && live}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div data-line="Import" className="mb-3 flex flex-wrap items-center gap-2">
         <label className="relative w-56"><MagnifyingGlass className="absolute top-2.25 left-2.5 text-dim" /><input className="field !pl-8" aria-label="Search wallpapers" placeholder="Search wallpapers" value={q} onChange={(e) => setQ(e.target.value)} /></label>
         <button className="btn" disabled={lib.adding} onClick={() => void lib.add().catch(report)}><DownloadSimple /> {lib.adding ? 'Adding' : 'Import'}</button>
         <span className="text-[0.76rem] text-dim">Pictures, or videos up to 1 GB. Videos play without sound and pause while a window covers them.</span>

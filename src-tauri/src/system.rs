@@ -55,6 +55,14 @@ pub fn reg_read(key: &str, name: &str) -> Option<String> {
     Some(crate::monitors::unwide(&buf))
 }
 
+/// Text Windows keeps about the PC itself.
+pub fn machine_text(key: &str, name: &str) -> Option<String> {
+    let (k, n, mut buf) = (wide(key), wide(name), [0u16; 256]);
+    let mut len = size_of_val(&buf) as u32;
+    unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, PCWSTR(k.as_ptr()), PCWSTR(n.as_ptr()), RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr() as *mut _), Some(&mut len)) }.ok().ok()?;
+    Some(crate::monitors::unwide(&buf))
+}
+
 pub fn set_startup(on: bool) -> Res<()> {
     let (k, n) = (wide(RUN), wide("AURA"));
     unsafe {

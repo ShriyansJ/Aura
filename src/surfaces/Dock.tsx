@@ -8,6 +8,7 @@ import { Tile } from '../apps/tools';
 import { Glass, type Anchor } from '../theme/Glass';
 import { useLook } from '../theme/useLook';
 import { useRegion, type Rect } from '../ui/region';
+import { Month } from './Month';
 import { Stack, type Folded } from './Stack';
 
 interface Item {
@@ -154,12 +155,19 @@ export default function Dock() {
 
   const [hover, setHover] = useState(false);
   const [menu, setMenu] = useState<{ e: Entry; at: number; files?: Folded } | null>(null);
+  /** Where the clock is along the dock, while its calendar is open. */
+  const [month, setMonth] = useState<number | null>(null);
+  const open = !!menu || month !== null;
+  const shut = () => {
+    setMenu(null);
+    setMonth(null);
+  };
   // The dock never takes focus, so nothing says when the user has gone elsewhere, except the pointer staying away.
   useEffect(() => {
-    if (!menu) return;
+    if (!open) return;
     let t = 0;
     const root = document.documentElement;
-    const gone = () => (t = window.setTimeout(() => setMenu(null), 1200));
+    const gone = () => (t = window.setTimeout(shut, 1200));
     const back = () => clearTimeout(t);
     root.addEventListener('mouseleave', gone);
     root.addEventListener('mouseenter', back);
@@ -168,7 +176,7 @@ export default function Dock() {
       root.removeEventListener('mouseleave', gone);
       root.removeEventListener('mouseenter', back);
     };
-  }, [!menu]);
+  }, [open]);
   useEffect(() => {
     if (menu && !entries.some((e) => e.id === menu.e.id)) setMenu(null);
   }, [entries, menu]);
@@ -176,7 +184,7 @@ export default function Dock() {
   const closed = useRef<string>(undefined);
   const [away, setAway] = useState(false);
   const covered = cfg.hideMaximised && sh.covered.includes(m.id);
-  const hide = (cfg.autoHide || covered) && !menu;
+  const hide = (cfg.autoHide || covered) && !open;
   useEffect(() => {
     if (!hide) return setAway(false);
     if (hover) return setAway(false);
@@ -214,7 +222,8 @@ export default function Dock() {
   // Once the taskbar has been called back from the dock, the same button sends it away again.
   const [called, setCalled] = useState(false);
   const caret = s.general.hideTaskbar || called;
-  const tray = (vertical ? 68 : 116) + (caret ? 28 : 0);
+  const date = new Intl.DateTimeFormat(undefined, vertical ? { day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric', month: 'short' }).format(now);
+  const tray = vertical ? (caret ? 112 : 80) : 148 + date.length * 6 + (caret ? 28 : 0);
   const long = entries.reduce((a, e) => a + (e.item?.kind === 'separator' ? 13 : cfg.iconSize) + cfg.gap, -cfg.gap) + cfg.padding * 2 + 8 + (cfg.showClock ? tray + cfg.gap : 0);
   useLayoutEffect(() => {
     const [W, H] = [innerWidth, innerHeight];
@@ -231,14 +240,14 @@ export default function Dock() {
   }, [long, thick, cfg.edge, cfg.margin, m]);
   const region = useMemo((): Rect[] | null => {
     if (gaming || !rest) return [];
-    if (menu) return null;
+    if (open) return null;
     const [x, y, w, h] = rest;
     if (away) return [{ bottom: [x, y + h - 3, w, 3], top: [x, 0, w, 3], left: [0, y, 3, h], right: [x + w - 3, y, 3, h] }[cfg.edge as string] as Rect];
     if (!hover) return [rest];
     const up = cfg.iconSize * (cfg.magnify - 1) + 44;
     const side = cfg.iconSize * (cfg.magnify - 1) * 2 + 60;
     return [{ bottom: [x - side, y - up, w + side * 2, h + up], top: [x - side, y, w + side * 2, h + up], left: [x, y - side, w + up + 160, h + side * 2], right: [x - up - 160, y - side, w + up + 160, h + side * 2] }[cfg.edge as string] as Rect];
-  }, [gaming, rest, menu, away, hover, cfg]);
+  }, [gaming, rest, open, away, hover, cfg]);
   useRegion(region);
 
   // Where the panel is on the monitor, for its backdrop.
@@ -299,7 +308,7 @@ export default function Dock() {
     if (!within(e)) return pointer.current !== null ? out() : undefined;
     pointer.current = vertical ? e.clientY : e.clientX;
     if (!hover) setHover(true);
-    if (!menu && cfg.magnify > 1) animate();
+    if (!open && cfg.magnify > 1) animate();
   };
   const out = () => {
     pointer.current = null;
@@ -307,7 +316,7 @@ export default function Dock() {
   };
   /** A click in that gap goes to the icon it lines up with. */
   const edgeClick = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest('button') || menu || !within(e)) return;
+    if ((e.target as HTMLElement).closest('button') || open || !within(e)) return;
     const p = vertical ? e.clientY : e.clientX;
     const hit = [...(list.current?.querySelectorAll<HTMLElement>('[data-icon]') ?? [])].find((i) => {
       const r = i.getBoundingClientRect();
@@ -320,8 +329,9 @@ export default function Dock() {
     // While away, only the strip along the edge receives the pointer, and the panel is no longer under it.
     <div className={`flex h-full ${place}`} style={{ padding: cfg.margin }} onPointerMove={track} onPointerLeave={out} onClick={edgeClick} onPointerDownCapture={(v) => {
         const icon = (v.target as HTMLElement).closest<HTMLElement>('[data-icon]')?.dataset.icon;
-        closed.current = menu?.files && !v.button && icon === menu.e.id ? icon : undefined;
-      }} onPointerDown={() => menu && setMenu(null)}>
+        const clock = month !== null && (v.target as HTMLElement).closest('[data-clock]');
+        closed.current = clock ? 'clock' : menu?.files && !v.button && icon === menu.e.id ? icon : undefined;
+      }} onPointerDown={() => open && shut()}>
       <Glass
         at={at}
         w={vertical ? thick : along}
@@ -345,7 +355,7 @@ export default function Dock() {
                   e={e}
                   size={cfg.iconSize}
                   edge={cfg.edge}
-                  label={hover && !menu && !drag?.moved}
+                  label={hover && !open && !drag?.moved}
                   bounce={bounce === e.id}
                   shift={drag?.id === e.id && drag.moved ? drag.d : 0}
                   onClick={() => click(e)}
@@ -363,10 +373,15 @@ export default function Dock() {
                 />
               ),
             )}
-            {cfg.showClock && <Tray vertical={vertical} time={`${t.h}:${t.m}`} long={tray} caret={caret ? () => { setCalled(s.general.hideTaskbar); patch({ general: { hideTaskbar: !s.general.hideTaskbar } }); } : undefined} />}
+            {cfg.showClock && <Tray vertical={vertical} time={`${t.h}:${t.m}`} date={date} open={month !== null} long={tray} onClock={(e) => {
+              if (closed.current === 'clock') return void (closed.current = undefined);
+              const r = e.currentTarget.getBoundingClientRect();
+              setMonth(vertical ? r.top + r.height / 2 : r.left + r.width / 2);
+            }} caret={caret ? () => { setCalled(s.general.hideTaskbar); patch({ general: { hideTaskbar: !s.general.hideTaskbar } }); } : undefined} />}
           </div>
         </div>
       </Glass>
+      {month !== null && <Month now={now} at={month} edge={cfg.edge} offset={thick + cfg.margin + 10} close={shut} />}
       {menu?.files && <Stack key={menu.e.id} id={menu.e.item!.id} title={menu.e.title} first={menu.files} sort={cfg.stackSort} at={menu.at} edge={cfg.edge} offset={thick + cfg.margin + 10} close={() => setMenu(null)} />}
       {menu && !menu.files && <DockMenu menu={menu} edge={cfg.edge} offset={thick + cfg.margin + 10} items={items} close={() => setMenu(null)} />}
     </div>
@@ -374,7 +389,7 @@ export default function Dock() {
 }
 
 /** The end of the dock: what the Windows taskbar keeps beside its clock. */
-function Tray({ vertical, time, long, caret }: { vertical: boolean; time: string; long: number; caret?: () => void }) {
+function Tray({ vertical, time, date, open, long, onClock, caret }: { vertical: boolean; time: string; date: string; open: boolean; long: number; onClock: (e: React.MouseEvent) => void; caret?: () => void }) {
   const hidden = useSettings().general.hideTaskbar;
   const [net, setNet] = useState<'wifi' | 'cable' | 'off'>(navigator.onLine ? 'wifi' : 'off');
   useEffect(() => {
@@ -397,8 +412,13 @@ function Tray({ vertical, time, long, caret }: { vertical: boolean; time: string
           <CaretUp size={14} className={`transition-transform ${hidden ? '' : 'rotate-180'}`} />
         </button>
       )}
-      <button className={small} aria-label="Volume" title="Volume" onClick={quick}><SpeakerHigh size={17} /></button>
-      <button className={`flex h-8 flex-none items-center gap-1.5 rounded-full bg-fill font-[450] hover:bg-fill2 ${vertical ? 'px-1.5 text-[0.7rem]' : 'px-3'}`} aria-label={`${time}, quick settings`} title="Quick settings" onClick={quick}>{!vertical && <Net size={15} />}{time}</button>
+      <div className="flex flex-none">
+        {!vertical && <button className={small} aria-label="Network" title="Network and quick settings" onClick={quick}><Net size={16} /></button>}
+        <button className={small} aria-label="Volume" title="Volume" onClick={quick}><SpeakerHigh size={17} /></button>
+      </div>
+      <button data-clock className={`flex items-center justify-center font-[450] whitespace-nowrap transition-colors ${open ? 'bg-fill2' : 'bg-fill hover:bg-fill2'} ${vertical ? 'h-11 w-full flex-none flex-col rounded-xl text-[0.72rem] leading-tight' : 'h-8 rounded-full min-w-0 flex-1 gap-2 px-3'}`} aria-label={`${date}, ${time}`} aria-expanded={open} title="Calendar" onClick={onClock}>
+        {vertical ? <>{time}<span className="text-[0.62rem] font-[400] text-ink/75">{date}</span></> : <><span className="truncate font-[350] text-ink/80">{date}</span>{time}</>}
+      </button>
     </div>
   );
 }

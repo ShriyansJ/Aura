@@ -45,7 +45,7 @@ export function Tools() {
   const pinned = (id: string) => s.dock.items?.some((i: any) => i.kind === 'aura' && i.target === id);
   return (
     <>
-      <Group note="Each opens in its own window. Keys work from any app, and are given back while a game fills the screen.">
+      <Group title="Tools and hotkeys" note="Each opens in its own window. Keys work from any app, and are given back while a game fills the screen.">
         {tools.map((t) => (
           <Line key={t.id} icon={t.icon} name={t.name} about={taken.includes(t.id) ? `${(s.hotkeys as any)[t.id]} is already used by another program, so choose other keys.` : t.about}>
             <div className="flex flex-none items-center gap-2">

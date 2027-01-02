@@ -268,3 +268,7 @@ input[type='range']:hover::-webkit-slider-thumb { transform: scale(1.18); }
 }
 .notch-tab:hover { color: rgb(var(--text)); }
 .notch-tab[aria-selected='true'] { background: rgb(var(--text) / 0.15); color: rgb(var(--text)); }
+
+/* The setting the search box went to. */
+.found { border-radius: 0.9rem; animation: found 2.2s ease-out; }
+@keyframes found { 0%, 55% { background: rgb(var(--accent) / 0.24); box-shadow: 0 0 0 0.6rem rgb(var(--accent) / 0.24); } 100% { background: transparent; box-shadow: 0 0 0 0.6rem transparent; } }

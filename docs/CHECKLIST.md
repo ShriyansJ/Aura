@@ -74,6 +74,9 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 | Dock: icons only, without the bar behind them | Done | Settings, Dock |
 | Windows taskbar hidden while AURA runs | Done | Comes back when AURA closes, and a second small process brings it back if AURA crashes. The tray goes with it |
 | 15 cats: walk, sit, nap, work, celebrate, drag, pet, feed, follow | Done | |
+| Dock: date and time, opening a month with your plans | Done | Tasks can be ticked off there. Adding a plan is done in the planner, because the dock never takes the keyboard |
+| The cat eats properly: sniffs, empties the bowl, licks, washes its face | Done | Also stretches after a nap, grooms, and plays with its toy |
+| Food, toys, beds and clothes that unlock with time | Done | 16 things over about seven weeks of normal use. The counting of minutes is tested in the database, not by waiting |
 | The cat says who messaged | Done | Needs notifications. Windows does not pass on the sender's photo, so initials are shown |
 
 ## Music, Discord, messages, notifications
@@ -144,6 +147,9 @@ Phases 1 to 5 are built. Phase 6 is partly done: what is left is marked below.
 |---|---|---|
 | All 18 sections, plus Tools | Done | |
 | Export and import | Done | Files never carry pinned programs, your city, your Discord ID, or startup and taskbar choices, and can never set them or switch on lyrics, Discord or notifications. Notes stay out of files and survive an import |
+| One search box for settings, apps, looks, wallpapers, cats, widgets, tools, tasks, plans, boards, Windows settings and files | Done | Files need the file list to be on. Also does sums, timers and reminders. Web search only when you choose it |
+| Backups: daily, by hand, before large changes, restore | Done | Kept beside AURA's data, on the same drive, so they do not help if the drive itself fails. The daily one is tested by its rules, not by waiting a day. Videos over 60 MB are left out |
+| Speed check with suggestions and undo | Done | Measures AURA only, not the rest of the PC |
 | Reduced motion | Done | Stops effects and movement |
 
 ## Measurements
@@ -152,6 +158,7 @@ One 1920 by 1080 display at 240 Hz, i7-12700KF, debug build, all surfaces on.
 
 | State | Processor | Memory |
 |---|---|---|
-| Desktop idle, petals falling and the companion on | 5% to 15% of one core, 0.2% to 0.8% of the PC | 120 to 130 MB |
-| The same with effects off | Under 1% of one core | Not measured |
+| Desktop idle, effects at 30 frames a second and the companion on | About 10% of one thread, 0.5% of the PC | 165 MB |
+| The same with effects at 20, and at 60 | About 6%, and 20 to 27% | The same |
+| The same with effects off | About 1.3% of one thread | The same |
 | Lyrics playing, a Discord call and notifications on | About 16% of one core, 0.8% of the PC | 212 MB |

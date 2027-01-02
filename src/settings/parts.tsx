@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Icon } from '@phosphor-icons/react';
+import { call, fileUrl } from '../lib/bridge';
 import { monitors, patch, useSettings, type Settings } from '../lib/store';
 import { Segmented, Slider, Toggle } from '../ui/controls';
 
 export function Group({ title, note, children }: { title?: string; note?: ReactNode; children: ReactNode }) {
   return (
-    <section className="mb-6">
+    <section className="mb-6" data-line={title}>
       {title && <h3 className="mb-1 pl-1 text-[0.95rem] font-[450]">{title}</h3>}
       {note && <p className="mb-2.5 max-w-[66ch] pl-1 text-dim">{note}</p>}
       <div className="panel divide-y divide-line px-5">{children}</div>
@@ -14,7 +15,7 @@ export function Group({ title, note, children }: { title?: string; note?: ReactN
 }
 export function Line({ name, about, children, stack, icon: I }: { name: ReactNode; icon?: Icon; about?: ReactNode; children?: ReactNode; stack?: boolean }) {
   return (
-    <div className={stack ? 'py-3' : 'flex min-h-13 items-center justify-between gap-6 py-2'}>
+    <div data-line={typeof name === 'string' ? name : undefined} className={stack ? 'py-3' : 'flex min-h-13 items-center justify-between gap-6 py-2'}>
       {I && <I size={22} weight="duotone" className="-mr-3 flex-none text-accent" />}
       <div className={stack ? 'mb-2' : `min-w-0 ${I ? 'flex-1' : ''}`}>
         <div>{name}</div>
@@ -23,6 +24,28 @@ export function Line({ name, about, children, stack, icon: I }: { name: ReactNod
       {children}
     </div>
   );
+}
+
+/** A button that asks once more before it acts. */
+export function Confirm({ label, act, busy, off }: { label: string; act: () => void; busy?: string; off?: boolean }) {
+  const [sure, set] = useState(false);
+  useEffect(() => {
+    if (!sure) return;
+    const t = setTimeout(() => set(false), 4000);
+    return () => clearTimeout(t);
+  }, [sure]);
+  return <button className={`btn ${sure ? 'primary' : ''}`} disabled={off} onClick={() => (sure ? (act(), set(false)) : set(true))}>{busy ?? (sure ? `Click again to ${label.toLowerCase()}` : label)}</button>;
+}
+
+/** The icon Windows shows for an installed app. */
+export function AppIcon({ target, className = 'size-5.5' }: { target: string; className?: string }) {
+  const [src, set] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    call<string>('icon_for', { target }).then((p) => live && set(fileUrl(p)), () => {});
+    return () => void (live = false);
+  }, [target]);
+  return src ? <img src={src} alt="" className={`flex-none ${className}`} /> : <span className={`flex-none rounded bg-fill2 ${className}`} />;
 }
 
 /** One numbered instruction of a setup done outside AURA. */

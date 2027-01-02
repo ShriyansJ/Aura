@@ -27,14 +27,14 @@ try {
   ok('it is followed', await until(async () => { const w = await wall(); return w.engine === 'wallpaper-engine' && w.external?.title === 'Test Rain'; }), JSON.stringify(await wall()));
   const one = await until(async () => { const g = await glass(); return g?.id === 'external:wallpaper-engine' && g; }); ok('the glass is made from its picture', !!one);
   choose(`${shop}/2/a.mp4`); ok('a change made in Wallpaper Engine is noticed', await until(async () => (await wall()).external?.title === 'Test Space'));
-  ok('and the glass follows', await until(async () => (await glass()).file !== one.file)); await sleep(700);
+  ok('and the glass follows', await until(async () => ((await glass())?.file ?? one.file) !== one.file)); await sleep(700);
   ok('settings name what is showing', /Test Space is showing/.test(await text())); await win.shot(`${out}/we.png`, false);
   choose(`${shop}/3/scene.pkg`); await sleep(2600); ok('one still downloading is waited for', (await wall()).external?.title === 'Test Space'); make(3, 'Test Late', 'sakura-dreams', 'scene.pkg'); ok('and taken over once it is there', await until(async () => (await wall()).external?.title === 'Test Late'));
   choose(`${shop}/2/a.mp4`); await until(async () => (await wall()).external?.title === 'Test Space');
   writeFileSync(`${we}/config.json`, '{"half'); await sleep(2600); ok('a half-written file changes nothing', (await wall()).external?.title === 'Test Space'); choose(`${shop}/2/a.mp4`);
   await invoke('held_back'); const pick = (await invoke('external_list')).find((e) => e.title === 'Test Rain'); await invoke('external_apply', { file: pick.file });
   ok('choosing in AURA asks Wallpaper Engine to show it', (await invoke('held_back')).includes('wallpaper engine openWallpaper') && (await wall()).external.title === 'Test Rain');
-  await set({ wallpaper: { engine: 'aura' } }); ok("AURA's own wallpaper returns", await until(async () => !(await glass()).id.startsWith('external')) && (await invoke('held_back')).includes('wallpaper engine closeWallpaper'));
+  await set({ wallpaper: { engine: 'aura' } }); ok("AURA's own wallpaper returns", await until(async () => (await glass())?.id.startsWith('external') === false) && (await invoke('held_back')).includes('wallpaper engine closeWallpaper'));
   choose(`${shop}/2/a.mp4`); await sleep(2600); ok('and it is no longer followed', (await wall()).external.title === 'Test Rain');
   choose(null); await set({ wallpaper: { engine: 'wallpaper-engine' } }); ok('coming back shows the last one again', await until(async () => (await invoke('held_back')).includes('wallpaper engine openWallpaper')));
   if (win.logs.length) ok('settings console clean', false, win.logs[0].slice(0, 300));

@@ -21,7 +21,7 @@ def large():
     w, h = sheet['cell']
     top = sheet['animations']['sit']['row'] * h
     cat = Image.new('RGBA', (N, N))
-    cat.alpha_composite(Image.open(ROOT / 'public/companions/domino.png').convert('RGBA').crop((9, top + 6, 27, top + 23)), (3, 4))
+    cat.alpha_composite(Image.open(ROOT / 'public/companions/domino.png').convert('RGBA').crop((9, top + 12, 27, top + 29)), (3, 4))
     solid = cat.getchannel('A').load()
     for y in range(13):
         for x in range(1, N - 1):

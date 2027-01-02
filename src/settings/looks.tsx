@@ -3,11 +3,11 @@ import { CaretLeft, CaretRight, Plus } from '@phosphor-icons/react';
 import art from '../../shared/cursor.json';
 import { report } from '../lib/bridge';
 import { monitors, patch, useRecords, useSettings } from '../lib/store';
-import { Sprite } from '../surfaces/Companion';
 import type { WidgetRow } from '../surfaces/Desktop';
 import { applyTheme } from '../theme/apply';
 import { cssVars, materials, effectOf, resolve, themes, type Effect, type MaterialKind, type Theme } from '../theme/theme';
 import { Toggle } from '../ui/controls';
+import { Sprite } from '../ui/Sprite';
 import { addWidget } from '../widgets/add';
 import { Thumb, useLibrary, WallpaperTile } from './gallery';
 import { Group, Line } from './parts';
@@ -24,7 +24,7 @@ function Pill({ on, act, one, title, children }: { on: boolean; act: () => void;
 }
 function Row({ name, one, children }: { name: string; one?: boolean; children: ReactNode }) {
   return (
-    <div className="flex items-start gap-4" role={one ? 'radiogroup' : 'group'} aria-label={name}>
+    <div data-line={name} className="flex items-start gap-4" role={one ? 'radiogroup' : 'group'} aria-label={name}>
       <h2 className="flex min-h-11 w-36 flex-none items-center text-[1.08rem] font-[420]">{name}</h2>
       <div className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-2">{children}</div>
     </div>
@@ -143,7 +143,7 @@ export function LooksPage({ go }: { go: (page: string) => void }) {
     <div className="space-y-2.5 pt-5 pb-4">
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-3">
         <h1 className="text-[1.8rem] leading-tight font-[420]">One click, new PC</h1>
-        <div role="radiogroup" aria-label="Dock size" className="flex items-center gap-2">
+        <div data-line="Dock size" role="radiogroup" aria-label="Dock size" className="flex items-center gap-2">
           <span className="mr-1 text-dim">Dock size</span>
           {SIZES.map((x) => <Pill key={x.id} one on={s.dock.iconSize === x.id} act={() => patch({ dock: { iconSize: x.id } })}>{x.name}</Pill>)}
         </div>

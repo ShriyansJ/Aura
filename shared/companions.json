@@ -1,10 +1,11 @@
 {
  "cell": [
   34,
-  34
+  40
  ],
  "columns": 6,
- "floor": 32,
+ "floor": 38,
+ "tall": 32,
  "animations": {
   "idle": {
    "row": 0,
@@ -48,8 +49,235 @@
   },
   "eat": {
    "row": 8,
+   "frames": 6,
+   "fps": 6
+  },
+  "sniff": {
+   "row": 9,
+   "frames": 4,
+   "fps": 4
+  },
+  "lick": {
+   "row": 10,
    "frames": 4,
    "fps": 5
+  },
+  "groom": {
+   "row": 11,
+   "frames": 6,
+   "fps": 5
+  },
+  "stretch": {
+   "row": 12,
+   "frames": 6,
+   "fps": 4
+  },
+  "play": {
+   "row": 13,
+   "frames": 6,
+   "fps": 7
+  }
+ },
+ "things": {
+  "kibble": {
+   "name": "Dry food",
+   "kind": "food",
+   "row": 0,
+   "frames": 5,
+   "box": [
+    19,
+    30,
+    15,
+    9
+   ]
+  },
+  "milk": {
+   "name": "Milk",
+   "kind": "food",
+   "row": 1,
+   "frames": 5,
+   "box": [
+    19,
+    31,
+    15,
+    8
+   ]
+  },
+  "salmon": {
+   "name": "Salmon",
+   "kind": "food",
+   "row": 2,
+   "frames": 5,
+   "box": [
+    19,
+    30,
+    15,
+    9
+   ]
+  },
+  "prawns": {
+   "name": "Prawns",
+   "kind": "food",
+   "row": 3,
+   "frames": 5,
+   "box": [
+    19,
+    30,
+    15,
+    9
+   ]
+  },
+  "cake": {
+   "name": "Birthday cake",
+   "kind": "food",
+   "row": 4,
+   "frames": 5,
+   "box": [
+    19,
+    27,
+    15,
+    12
+   ]
+  },
+  "yarn": {
+   "name": "Ball of yarn",
+   "kind": "toy",
+   "row": 5,
+   "frames": 6,
+   "box": [
+    22,
+    30,
+    10,
+    9
+   ]
+  },
+  "mouse": {
+   "name": "Toy mouse",
+   "kind": "toy",
+   "row": 6,
+   "frames": 6,
+   "box": [
+    22,
+    32,
+    10,
+    7
+   ]
+  },
+  "cushion": {
+   "name": "Cushion",
+   "kind": "bed",
+   "row": 7,
+   "frames": 1,
+   "box": [
+    0,
+    31,
+    34,
+    8
+   ]
+  },
+  "basket": {
+   "name": "Basket",
+   "kind": "bed",
+   "row": 8,
+   "frames": 1,
+   "box": [
+    0,
+    31,
+    34,
+    8
+   ]
+  }
+ },
+ "wear": {
+  "bell": {
+   "name": "Bell collar",
+   "slot": "neck",
+   "box": [
+    11,
+    27,
+    14,
+    5
+   ]
+  },
+  "bow": {
+   "name": "Bow tie",
+   "slot": "neck",
+   "box": [
+    13,
+    28,
+    11,
+    5
+   ]
+  },
+  "scarf": {
+   "name": "Woolly scarf",
+   "slot": "neck",
+   "box": [
+    10,
+    27,
+    16,
+    8
+   ]
+  },
+  "glasses": {
+   "name": "Round glasses",
+   "slot": "face",
+   "box": [
+    10,
+    20,
+    16,
+    5
+   ]
+  },
+  "flowers": {
+   "name": "Flower crown",
+   "slot": "head",
+   "box": [
+    9,
+    12,
+    17,
+    7
+   ]
+  },
+  "beanie": {
+   "name": "Woolly hat",
+   "slot": "head",
+   "box": [
+    10,
+    7,
+    16,
+    12
+   ]
+  },
+  "phones": {
+   "name": "Headphones",
+   "slot": "head",
+   "box": [
+    8,
+    12,
+    20,
+    15
+   ]
+  },
+  "wizard": {
+   "name": "Wizard's hat",
+   "slot": "head",
+   "box": [
+    9,
+    4,
+    17,
+    13
+   ]
+  },
+  "crown": {
+   "name": "Crown",
+   "slot": "head",
+   "box": [
+    11,
+    8,
+    12,
+    8
+   ]
   }
  },
  "characters": [

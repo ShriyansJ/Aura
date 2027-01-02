@@ -3,7 +3,7 @@ import { emit } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { PencilSimple, Plus, Trash } from '@phosphor-icons/react';
-import { boot, call, fileUrl, report, run } from '../lib/bridge';
+import { boot, call, report, run } from '../lib/bridge';
 import { monitors, patch, useEvent, useRecords, useSettings } from '../lib/store';
 import { effectOf, resolve, themes, type DisplayFace } from '../theme/theme';
 import { Segmented, Toggle } from '../ui/controls';
@@ -22,7 +22,10 @@ import { LooksPage } from './looks';
 import { CatPage } from './cat';
 import { FocusPage } from './focus';
 import { Updates } from './updates';
-import { bind, Group, Line, MonitorPick, pct, px } from './parts';
+import { Backups } from './backups';
+import { Find, type Go } from './find';
+import { AppIcon, bind, Confirm, Group, Line, MonitorPick, pct, px } from './parts';
+import { SpeedCheck } from './speed';
 
 const TIMES = (n: number) => `${n.toFixed(2).replace(/0$/, '')}x`;
 
@@ -44,8 +47,9 @@ function General() {
         <Line name="City" about={s.weather.place ?? 'Not set'}><div className="w-64"><PlacePicker /></div></Line>
         <Line name="Units"><Segmented label="Units" value={s.weather.fahrenheit ? 'f' : 'c'} options={[{ id: 'c', name: 'Celsius' }, { id: 'f', name: 'Fahrenheit' }]} onChange={(v) => patch({ weather: { fahrenheit: v === 'f' } })} /></Line>
       </Group>
+      <Backups />
       <Group title="Configuration" note="Exports your look and widget layout. Notes, tasks and habits stay on this PC, and dock pins are never imported from a file.">
-        <Line name="Back up or move your setup">
+        <Line name="Move your setup" about="To another PC, or to someone else.">
           <div className="flex gap-2">
             <button className="btn" onClick={() => void save({ defaultPath: 'aura-config.json', filters: [{ name: 'JSON', extensions: ['json'] }] }).then((path) => path ? call('config_export', { path }) : undefined).catch(report)}>Export</button>
             <button className="btn" onClick={() => void open({ filters: [{ name: 'JSON', extensions: ['json'] }] }).then((path) => path ? call('config_import', { path }) : undefined).catch(report)}>Import</button>
@@ -58,16 +62,6 @@ function General() {
       </Group>
     </>
   );
-}
-
-function Confirm({ label, act }: { label: string; act: () => void }) {
-  const [sure, set] = useState(false);
-  useEffect(() => {
-    if (!sure) return;
-    const t = setTimeout(() => set(false), 4000);
-    return () => clearTimeout(t);
-  }, [sure]);
-  return <button className={`btn ${sure ? 'primary' : ''}`} onClick={() => (sure ? (act(), set(false)) : set(true))}>{sure ? `Click again to ${label.toLowerCase()}` : label}</button>;
 }
 
 const faces: { id: DisplayFace; name: string }[] = [{ id: 'lexend', name: 'Lexend' }, { id: 'fraunces', name: 'Fraunces' }, { id: 'pixel', name: 'Pixel' }, { id: 'wide', name: 'Wide' }];
@@ -144,7 +138,7 @@ function Widgets() {
           );
         })}
       </div>
-      <h3 className="mt-7 mb-1 text-[0.95rem] font-[450]">On your desktop</h3>
+      <h3 data-line="On your desktop" className="mt-7 mb-1 w-fit text-[0.95rem] font-[450]">On your desktop</h3>
       {rows?.length === 0 && <p className="text-dim">No widgets yet. Add one above.</p>}
       <div className="divide-y divide-line">
         {rows?.map((r) => (
@@ -208,16 +202,6 @@ function AppPicker() {
     </div>
   );
 }
-function AppIcon({ target }: { target: string }) {
-  const [src, set] = useState<string>();
-  useEffect(() => {
-    let live = true;
-    call<string>('icon_for', { target }).then((p) => live && set(fileUrl(p)), () => {});
-    return () => void (live = false);
-  }, [target]);
-  return src ? <img src={src} alt="" className="size-5.5" /> : <span className="size-5.5 rounded bg-fill2" />;
-}
-
 function Dock() {
   const s = useSettings();
   const b = bind('dock', s);
@@ -232,7 +216,7 @@ function Dock() {
         {b.toggle('hideMaximised', 'Hide while a program is maximised', 'Move the pointer to the edge to bring it back.')}
         {b.toggle('autoHide', 'Always hide until the pointer reaches the edge')}
         {b.toggle('showRunning', 'Show running apps that are not pinned')}
-        {b.toggle('showClock', 'Show volume and the time')}
+        {b.toggle('showClock', 'Show the date, time and volume', 'Click the date for the month and your plans.')}
         {b.toggle('panel', 'Show a bar behind the icons', 'When off, only the icons are shown.')}
         {b.toggle('badges', 'Show how many notifications are waiting', s.notifications.enabled ? 'Counts what Windows passed on, which can differ from the number in the app. Clears when you open the app.' : 'Needs notifications, which are off. Turn them on under Notifications.')}
       </Group>
@@ -312,6 +296,7 @@ function Performance() {
         {b.toggle('pauseWhenCovered', 'Pause when covered', 'Stops widgets and effects on a display while a maximised window hides its desktop.')}
         {b.slider('effectsFps', 'Effects frame rate', 15, 60, 5, (n) => `${n} fps`)}
       </Group>
+      <SpeedCheck />
       <PowerPlan />
     </>
   );
@@ -335,7 +320,7 @@ function About() {
   );
 }
 
-type Page = [id: string, name: string, view: (p: { go: (page: string) => void }) => ReactNode];
+type Page = [id: string, name: string, view: (p: { go: Go }) => ReactNode];
 /** The bar along the bottom, and the pages behind each name. */
 const places: [string, Page[]][] = [
   ['Home', [['general', 'General', General], ['tools', 'Tools', Tools], ['about', 'About', About]]],
@@ -347,6 +332,7 @@ const places: [string, Page[]][] = [
   ['Connect', [['music', 'Music', Music], ['discord', 'Discord', Discord], ['messages', 'Messages', Messages], ['notifications', 'Notifications', Notifications]]],
   ['Boost', [['performance', 'Performance', Performance], ['gaming', 'Gaming', Gaming], ['system', 'System', System]]],
 ];
+const everyPage = places.flatMap(([place, pages]) => pages.map(([id, name]) => ({ id, name, place })));
 const known = (id?: string | null) => places.some(([, pages]) => pages.some((p) => p[0] === id));
 
 function Welcome() {
@@ -379,25 +365,49 @@ export default function Settings() {
   useEvent<string>('settings:page', useCallback((p) => known(p) && setPage(p), []));
   // Each place opens on the page last seen there.
   const last = useRef<Record<string, string>>({});
+  /** A line to bring into view, as the search box found it. */
+  const [seek, setSeek] = useState<{ line: string; under?: string } | null>(null);
+  const go: Go = (to, line, under) => {
+    setPage(to);
+    setSeek(line ? { line, under } : null);
+  };
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!seek) return;
+    let tries = 0;
+    const find = (name?: string) => name && [...(main.current?.querySelectorAll<HTMLElement>('[data-line]') ?? [])].find((e) => e.dataset.line === name);
+    // Parts of a page appear once what they show has been read, so look for a moment.
+    const t = setInterval(() => {
+      const e = find(seek.line) || (++tries > 12 && find(seek.under));
+      if (!e && tries < 25) return;
+      clearInterval(t);
+      if (!e) return;
+      e.scrollIntoView({ block: 'center' });
+      e.classList.remove('found');
+      void e.offsetWidth;
+      e.classList.add('found');
+    }, 50);
+    return () => clearInterval(t);
+  }, [seek]);
   const [place, pages] = places.find(([, l]) => l.some((p) => p[0] === page))!;
   last.current[place] = page;
   const [, name, View] = pages.find((p) => p[0] === page)!;
   // These two lay out their own heading.
   const bare = page === 'companion' || page === 'themes';
   return (
-    <Frame>
+    <Frame bar={s.general.onboarded && <Find pages={everyPage} go={go} />}>
       {!s.general.onboarded ? (
         <div className="size-full overflow-auto"><Welcome /></div>
       ) : (
         <div className="relative h-full">
-          <main key={page} className="h-full overflow-x-hidden overflow-y-auto px-10 pt-5 pb-24">
+          <main key={page} ref={main} className="h-full overflow-x-hidden overflow-y-auto px-10 pt-5 pb-24">
             <div className={`mx-auto animate-[fade_.25s] ${bare || place === 'Looks' ? 'max-w-5xl' : 'max-w-3xl'}`}>
               {!bare && (
-                <header className="mb-5 flex min-h-8 items-center gap-1 pr-32">
+                <header className="mb-5 flex min-h-8 items-center gap-1 pr-[calc(7.5rem+min(20rem,34vw))]">
                   {pages.length > 1 ? <div role="tablist" aria-label={place} className="-ml-2.5 flex flex-wrap items-baseline">{pages.map((p) => <button key={p[0]} role="tab" aria-selected={p[0] === page} onClick={() => setPage(p[0])} className={`px-2.5 transition-colors ${p[0] === page ? 'text-[1.5rem] font-[420]' : 'text-[1.02rem] text-dim hover:text-ink'}`}>{p[1]}</button>)}</div> : <h1 className="text-[1.5rem] font-[420]">{name}</h1>}
                 </header>
               )}
-              <View go={setPage} />
+              <View go={go} />
             </div>
           </main>
           <nav aria-label="Settings" className="absolute bottom-5 left-1/2 flex -translate-x-1/2 gap-0.5 rounded-full bg-tint p-1.5 shadow-xl ring-1 shadow-black/40 ring-line">

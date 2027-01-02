@@ -5,6 +5,7 @@
     "autoHideTaskbar": false,
     "hideTaskbar": false,
     "checkUpdates": true,
+    "backups": true,
     "hour24": true,
     "reducedMotion": false
   },
@@ -106,6 +107,13 @@
     "naps": true,
     "tells": true,
     "name": "",
+    "head": null,
+    "neck": null,
+    "face": null,
+    "bed": null,
+    "toy": null,
+    "food": "kibble",
+    "seen": 0,
     "pos": null
   },
   "music": {

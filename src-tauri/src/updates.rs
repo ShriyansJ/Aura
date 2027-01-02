@@ -121,6 +121,7 @@ fn install(app: &AppHandle) {
     ));
     // `download` has checked the signature by now.
     let result = got.and_then(|bytes| {
+        crate::backup::before(app);
         show(app, at("installing", 100, None));
         if system::hands_off(&format!("update to {} ({} bytes)", u.version, bytes.len())) {
             return Ok(());

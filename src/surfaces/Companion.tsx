@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import sheet from '../../shared/companions.json';
 import { call, report } from '../lib/bridge';
-import { type Arrival, focus, media, moduleFor, patch, settings, shell, useEvent, useMonitor, useRecords, useSettings } from '../lib/store';
+import { bond, total, UNLOCKS, unlocked } from '../lib/bond';
+import { feed, nameOf, outfit, useMeal, type Anim } from '../lib/cat';
+import { addLog, type Arrival, focus, media, moduleFor, patch, settings, shell, useEvent, useMonitor, useRecords, useSettings } from '../lib/store';
+import { day } from '../lib/time';
 import { resolve } from '../theme/theme';
 import { useLook } from '../theme/useLook';
 import { useSteps } from '../ui/controls';
-import { useRegion } from '../ui/region';
+import { useRegion, type Rect } from '../ui/region';
+import { BOX, Sprite } from '../ui/Sprite';
 
-type Anim = keyof typeof sheet.animations;
+/** What it has from the first day is not news. */
+const START = UNLOCKS.filter((u) => !u.at).length;
 interface Spot {
   x: number;
   y: number;
@@ -15,30 +20,12 @@ interface Spot {
   cy: number;
   layout: number;
 }
-const [CW, CH] = sheet.cell;
+/** How long `times` rounds of an animation take. */
+const rounds = (a: Anim, times: number) => (sheet.animations[a].frames / sheet.animations[a].fps) * 1000 * times;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** The chosen cat, or the look's own when none is chosen or the choice no longer exists. */
 export const catFor = (chosen: string | null, own: string) => (sheet.characters.some((c) => c.id === chosen) ? chosen! : own);
-
-/** One looping animation from a character's sheet. */
-export function Sprite({ id, anim, scale, flip }: { id: string; anim: Anim; scale: number; flip?: boolean }) {
-  const a = sheet.animations[anim];
-  const i = useSteps(a.frames, a.fps);
-  return (
-    <div
-      style={{
-        width: CW * scale,
-        height: CH * scale,
-        backgroundImage: `url(/companions/${id}.png)`,
-        backgroundSize: `${CW * sheet.columns * scale}px auto`,
-        backgroundPosition: `${-i * CW * scale}px ${-a.row * CH * scale}px`,
-        imageRendering: 'pixelated',
-        transform: flip ? 'scaleX(-1)' : undefined,
-      }}
-    />
-  );
-}
 
 function Snore() {
   const i = useSteps(7, 2);
@@ -57,7 +44,13 @@ export default function Companion() {
   const tasks = useRecords<{ done: boolean }>('task').rows;
   const hidden = s.gaming.auto && s.gaming.hideCompanion && sh.fullscreen === m.id;
 
+  const days = bond.use();
+  const have = days && unlocked(total(days));
+  const fit = outfit(cfg, have);
+  const now = days?.find((d) => d.day === day());
+
   const [anim, setAnim] = useState<Anim>('idle');
+  const [fed, setFed] = useState(0);
   const [flip, setFlip] = useState(false);
   const [hearts, setHearts] = useState(0);
   const [say, setSay] = useState<string | null>(null);
@@ -79,11 +72,16 @@ export default function Companion() {
     setAnim(a);
     until.current = Date.now() + ms;
   }, []);
-  const stop = useCallback(() => {
+  const halt = useCallback(() => {
     clearInterval(walk.current);
     clearInterval(falling.current);
     walk.current = falling.current = 0;
   }, []);
+  /** Ends whatever it was doing, a meal included. */
+  const stop = useCallback(() => {
+    setFed(0);
+    halt();
+  }, [halt]);
 
   const where = async () => {
     const p = await call<Spot>('companion_spot');
@@ -137,7 +135,7 @@ export default function Companion() {
   useEffect(() => {
     spot.current = null;
     void where().catch(report);
-    return stop;
+    return halt;
   }, [m, cfg.pos]);
 
   // It sits on the dock. When the dock slides away for a maximised program it hops down, and back up afterwards.
@@ -173,7 +171,7 @@ export default function Companion() {
     let idleFor = 0;
     let beat = 0;
     const think = async () => {
-      if (held.current || walk.current || falling.current) return;
+      if (eating.current || held.current || walk.current || falling.current) return;
       if (cfg.followCursor && !busy) {
         const p = await where();
         const cx = p.x + (innerWidth * m.scale) / 2;
@@ -188,17 +186,20 @@ export default function Companion() {
       if (busy) return setAnim(busy);
       if (beat++ % 15 === 0) idleFor = await call<number>('idle_seconds');
       if (idleFor > 240 && cfg.naps) return play('sleep', 20_000);
+      if (shown.current === 'sleep') return play('stretch', rounds('stretch', 1));
       const calm = 1 / Math.max(0.1, cfg.frequency);
       const r = Math.random();
-      if (r < 0.34) play('idle', rnd(3000, 7000) * calm);
-      else if (r < 0.64) play('sit', rnd(5000, 12000) * calm);
-      else if (r < 0.78 && cfg.naps) play('sleep', rnd(9000, 20000) * calm);
+      if (r < 0.28) play('idle', rnd(3000, 7000) * calm);
+      else if (r < 0.5) play('sit', rnd(5000, 12000) * calm);
+      else if (r < 0.6) play('groom', rounds('groom', Math.ceil(rnd(1, 4))));
+      else if (r < 0.7 && fit.toy) play('play', rounds('play', Math.ceil(rnd(3, 8))));
+      else if (r < 0.82 && cfg.naps) play('sleep', rnd(9000, 20000) * calm);
       else if (cfg.wander && spot.current) stroll(spot.current.x + rnd(-320, 320) * m.scale, spot.current.y);
       else play('idle', rnd(3000, 6000));
     };
     const t = setInterval(() => void think().catch(report), cfg.followCursor ? 300 : 1000);
     return () => clearInterval(t);
-  }, [hidden, cfg.followCursor, cfg.wander, cfg.frequency, cfg.naps, busy, m, stroll, play, stop]);
+  }, [hidden, cfg.followCursor, cfg.wander, cfg.frequency, cfg.naps, fit.toy, busy, m, stroll, play, stop]);
 
   useEffect(() => {
     if (held.current) return;
@@ -212,22 +213,39 @@ export default function Companion() {
   // Looks up when a message arrives, without reading it out.
   useEvent<Arrival>('notify:new', useCallback((n) => {
     if (!settings.get().companion.tells || !n.popup || !n.message || held.current || falling.current) return;
-    stop();
-    play('pet', 2400);
+    if (!eating.current) {
+      stop();
+      play('pet', 2400);
+    }
     speak(n.title ? `${n.title}, on ${n.name}` : `${n.name}!`, 3600);
   }, [play, speak, stop]));
-  const meal = useRef(0);
   useEvent('companion:feed', useCallback(() => {
-    if (held.current || falling.current) return;
+    if (eating.current || held.current || falling.current) return;
     stop();
-    play('eat', 7000);
-    clearTimeout(meal.current);
-    meal.current = window.setTimeout(() => {
-      play('pet', 2600);
-      setHearts((n) => n + 1);
-      speak('Thank you!', 2600);
-    }, 6200);
-  }, [play, speak, stop]));
+    setFed(Date.now());
+  }, [stop]));
+  const meal = useMeal(fed, () => {
+    setFed(0);
+    play('pet', 2600);
+    setHearts((n) => n + 1);
+    speak('Thank you!', 2600);
+  });
+  const eating = useRef(false);
+  eating.current = !!fed;
+  const shown = useRef<Anim>('idle');
+  shown.current = meal?.anim ?? anim;
+
+  // Something new to wear, eat or play with, told once.
+  const many = have?.length ?? 0;
+  useEffect(() => {
+    if (!many || hidden || eating.current || held.current || cfg.seen >= many) return;
+    const fresh = have!.slice(Math.max(cfg.seen, START));
+    patch({ companion: { seen: many } });
+    if (!fresh.length) return;
+    stop();
+    play('celebrate', rounds('celebrate', 7));
+    speak(fresh.length === 1 ? `New: ${nameOf(fresh[0])}!` : `${fresh.length} new things for me!`, 6000);
+  }, [many, hidden, cfg.seen, fed]);
   useEvent<{ mode: string }>('focus:finished', useCallback((d) => {
     stop();
     play('celebrate', 5200);
@@ -240,7 +258,7 @@ export default function Companion() {
     const hour = new Date().getHours();
     const open = tasks?.filter((t) => !t.done).length ?? 0;
     const t = media.get();
-    const list = [open > 0 && `${open} ${open === 1 ? 'task' : 'tasks'} left`, hour < 5 && "It's late. Bed?", t?.playing && `♪ ${t.title}`, hour === 12 && 'Lunch?'].filter(Boolean) as string[];
+    const list = [open > 0 && `${open} ${open === 1 ? 'task' : 'tasks'} left`, hour < 5 && "It's late. Bed?", t?.playing && `♪ ${t.title}`, days && !now?.meals && hour > 8 && 'I could eat', hour === 12 && 'Lunch?'].filter(Boolean) as string[];
     return list[Math.floor(Math.random() * list.length)] ?? null;
   };
   useEffect(() => {
@@ -279,6 +297,7 @@ export default function Companion() {
     if (!g.moved) {
       play('pet', 1900);
       setHearts((n) => n + 1);
+      if (days && (now?.pets ?? 0) < 5) addLog('pet', day());
       return;
     }
     play('idle', 2500);
@@ -288,31 +307,35 @@ export default function Companion() {
     patch({ monitors: { [m.key]: { companion: { pos } } } });
   };
 
-  const w = CW * scale;
-  const h = sheet.floor * scale;
+  const w = BOX[0] * scale;
+  const h = sheet.tall * scale;
+  /** Everything it may cover: hats reach above its box. */
+  const all: Rect = [innerWidth / 2 - w / 2, innerHeight - sheet.floor * scale, w, sheet.floor * scale];
+  const lively = ['celebrate', 'walk', 'held', 'play', 'stretch'].includes(shown.current) || fit.wear.length > 0;
   const bubbleW = 190;
-  useRegion(hidden ? [] : [[innerWidth / 2 - w * 0.36, innerHeight - h * 0.86, w * 0.72, h * 0.86], ...(say || hearts ? [[innerWidth / 2 - bubbleW / 2 - 10, Math.max(0, innerHeight - h - 64), bubbleW + 20, 64 + h * 0.3] as [number, number, number, number]] : []), ...(anim === 'celebrate' || anim === 'walk' || anim === 'held' ? [[innerWidth / 2 - w / 2, innerHeight - CH * scale, w, CH * scale] as [number, number, number, number]] : [[innerWidth / 2 - w / 2, innerHeight - h * 0.5, w, h * 0.5] as [number, number, number, number]])]);
+  useRegion(hidden ? [] : [[innerWidth / 2 - w * 0.36, innerHeight - h * 0.86, w * 0.72, h * 0.86], ...(say || hearts ? [[innerWidth / 2 - bubbleW / 2 - 10, Math.max(0, innerHeight - h - 64), bubbleW + 20, 64 + h * 0.3] as Rect] : []), lively ? all : [innerWidth / 2 - w / 2, innerHeight - h * 0.5, w, h * 0.5]]);
 
   if (hidden) return null;
   return (
     <div className="relative h-full">
       {say && (
-        <div key={say} className="rise absolute left-1/2 max-w-47.5 -translate-x-1/2 truncate rounded-2xl rounded-bl-sm bg-tint px-3 py-1.5 text-[0.78rem] shadow-md shadow-black/30" style={{ bottom: h + 6 }}>{say}</div>
+        <div key={say} className="rise absolute left-1/2 max-w-47.5 -translate-x-1/2 truncate rounded-2xl rounded-bl-sm bg-tint px-3 py-1.5 text-[0.78rem] shadow-md shadow-black/30" style={{ bottom: h + 6 + (fit.wear.some((x) => sheet.wear[x].slot === 'head') ? 5 * scale : 0) }}>{say}</div>
       )}
       {hearts > 0 && <div key={hearts} className="pointer-events-none absolute left-1/2 text-2xl text-accent opacity-0 [animation:float-up_1.4s_ease-out]" style={{ bottom: h * 0.92, marginLeft: w * 0.12 }}>♥</div>}
       <div
         role="button"
         aria-label={cfg.name || sheet.characters.find((c) => c.id === id)!.name}
         className="absolute left-1/2 touch-none"
-        style={{ bottom: -(CH - sheet.floor) * scale, marginLeft: -w / 2 }}
+        style={{ bottom: -(BOX[1] - sheet.tall) * scale, marginLeft: -w / 2 }}
         onPointerDown={press}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
-        onPointerEnter={() => anim === 'sleep' && !busy && play('sit', 4000)}
+        onContextMenu={() => !eating.current && feed(fit.food)}
+        onPointerEnter={() => shown.current === 'sleep' && !busy && play('stretch', rounds('stretch', 1))}
       >
-        <Sprite id={id} anim={anim} scale={scale} flip={flip} />
-        {anim === 'sleep' && <Snore />}
+        <Sprite id={id} anim={shown.current} scale={scale} flip={flip} wear={fit.wear} thing={meal ? meal.level !== null && fit.food : { sleep: fit.bed, play: fit.toy }[shown.current as string]} level={meal?.level ?? 0} />
+        {shown.current === 'sleep' && <Snore />}
       </div>
     </div>
   );

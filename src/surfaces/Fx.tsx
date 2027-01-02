@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { editing, moduleFor, shell, useMonitor, useSettings } from '../lib/store';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { editing, moduleFor, shell, useEvent, useMonitor, useSettings } from '../lib/store';
 import { effectOf, type Effect } from '../theme/theme';
 import { useLook } from '../theme/useLook';
 
@@ -40,7 +40,15 @@ export default function Fx() {
   const edit = editing.use();
   const ref = useRef<HTMLCanvasElement>(null);
   const kind: Effect = effectOf(cfg.effect, s.wallpaper.engine, look);
-  const paused = edit || (s.performance.pauseWhenCovered && sh.covered.includes(m.id));
+  // The speed check asks for stillness for a few seconds, to see what the movement costs.
+  const [quiet, setQuiet] = useState(0);
+  useEvent<number>('speed:quiet', useCallback((ms) => setQuiet(Date.now() + Math.min(ms, 30_000)), []));
+  useEffect(() => {
+    if (!quiet) return;
+    const t = setTimeout(() => setQuiet(0), quiet - Date.now());
+    return () => clearTimeout(t);
+  }, [quiet]);
+  const paused = !!quiet || edit || (s.performance.pauseWhenCovered && sh.covered.includes(m.id));
   const fps = s.performance.effectsFps;
 
   useEffect(() => {

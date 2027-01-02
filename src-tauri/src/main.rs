@@ -1,7 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod audio;
+mod backup;
 mod blocker;
+mod bond;
 mod clipboard;
 mod companion;
 mod cursor;
@@ -24,6 +26,7 @@ mod quick;
 mod record;
 mod reminders;
 mod shelf;
+mod speed;
 mod spotify;
 mod stack;
 mod shell;
@@ -371,6 +374,14 @@ fn main() {
             stack::stack_picture,
             stack::stack_drag,
             system::held_back,
+            backup::backup_state,
+            backup::backup_now,
+            backup::backup_open,
+            backup::backup_restore,
+            bond::bond_days,
+            speed::speed_measure,
+            speed::speed_machine,
+            dock::app_open,
             settings_open,
             windows_restore,
             app_info,
@@ -412,6 +423,8 @@ fn main() {
             app.manage(spotify::Spotify::default());
             app.state::<spotify::Spotify>().inner().settle(&h);
             updates::start(h.clone());
+            backup::start(h.clone());
+            bond::start(h.clone());
             app.manage(files::Files::start(h.clone()));
             app.state::<files::Files>().sync();
             clipboard::start(h.clone());

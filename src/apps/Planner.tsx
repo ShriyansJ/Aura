@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { Bell, CaretLeft, CaretRight, CheckCircle, Circle, ImageSquare, Plus, Trash, X } from '@phosphor-icons/react';
-import { fileUrl, report } from '../lib/bridge';
+import { boot, fileUrl, report } from '../lib/bridge';
 import { gather, IMAGE_TYPES, importPaths } from '../lib/pics';
 import { CATEGORIES, COLORS, inOrder, moved, timed, type Plan } from '../lib/plan';
-import { putRecord, useRecords, type Row } from '../lib/store';
+import { putRecord, useEvent, useRecords, type Row } from '../lib/store';
 import { addDays, day, parseDay, startOfWeek, useNow } from '../lib/time';
 import { Editable, Segmented } from '../ui/controls';
 import { Frame, useUndo } from '../ui/Frame';
@@ -24,7 +24,8 @@ function useCategories() {
 
 export default function Planner() {
   const today = day(useNow('minute'));
-  const [first, setFirst] = useState(() => startOfWeek(new Date()));
+  const [first, setFirst] = useState(() => startOfWeek(boot.arg?.day ? parseDay(boot.arg.day) : new Date()));
+  useEvent<{ day?: string } | null>('app:arg', useCallback((a) => a?.day && setFirst(startOfWeek(parseDay(a.day))), []));
   const { rows, put, remove } = useRecords<Plan>('plan');
   const cats = useCategories();
   const [edit, setEdit] = useState<string | null>(null);

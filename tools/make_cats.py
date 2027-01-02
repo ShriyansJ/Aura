@@ -1,13 +1,15 @@
-"""Draws the desktop cats: 15 coats, 9 animations, one small pixel at a time.
-Each sheet is a grid of cells, one row per animation. Cats face right. Writes public/companions and shared/companions.json."""
+"""Draws the desktop cats: 15 coats, 14 animations, one small pixel at a time, and what they eat, wear, play with and sleep in.
+Each sheet is a grid of cells, one row per animation. Cats face right. Clothes have a sheet in the same grid, laid over any cat.
+Writes public/companions and shared/companions.json."""
 import json, pathlib
 from PIL import Image, ImageOps
 
 ROOT = pathlib.Path(__file__).parent.parent
-W, H, FLOOR, COLS = 34, 34, 32, 6  # FLOOR: the row the paws stand on.
+W, H, FLOOR, COLS = 34, 40, 38, 6  # FLOOR: the row the paws stand on. The cats are 32 high, and the rest is for hats.
 ANIMS = {  # frames, frames per second
     'idle': (6, 3), 'walk': (4, 8), 'sit': (6, 2), 'sleep': (4, 2), 'work': (4, 5),
-    'celebrate': (6, 9), 'held': (4, 6), 'pet': (4, 5), 'eat': (4, 5),
+    'celebrate': (6, 9), 'held': (4, 6), 'pet': (4, 5), 'eat': (6, 6),
+    'sniff': (4, 4), 'lick': (4, 5), 'groom': (6, 5), 'stretch': (6, 4), 'play': (6, 7),
 }
 
 # Shapes, drawn facing left. Digits are shade: 0 lit, 1 shaded, 2 deep. i is the inside of an ear, t the tail.
@@ -67,14 +69,32 @@ LOAF = '''
 ....0000111111111ttttt1.
 ....0001tttttttttttttt..
 ......tttttttttttttt....'''
-BOWL = '''
-rrrrrrrrrr
-RffffffffR
-.oooooooo.
-.oOOOOOOo.
-..OOOOOO..'''
-BOWL_C = {'r': '#f4a582', 'R': '#c96f55', 'f': '#7a4a2c', 'o': '#dc8468', 'O': '#a9573f'}
-
+# Low over a bowl, front legs folded under, with the thigh showing.
+CROUCH = '''
+............00000000....
+.........0000000000000..
+.......00000000000000000
+......000000000000000000
+.....0000000000001111000
+.....0000000000010000100
+....00000000000100000010
+....10000000000100000001
+....11111111111100000011
+.....000..1111.100000011
+.....000.......00000001.'''
+# Front down, back up.
+STRETCH = '''
+................000000..
+..............0000000000
+............000000000000
+..........00000000000001
+........0000000000000001
+......000000000000110001
+.....00000000000111.0001
+....0000000000111...0001
+...000000011........0001
+.0000000..1.........0001
+00000000...........00001'''
 
 def rows(s): return s.strip('\n').split('\n')
 def rgb(h): return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
@@ -82,7 +102,7 @@ def mul(c, k): return tuple(max(0, min(255, round(v * m))) for v, m in zip(c, k)
 
 
 WHITE, PINK, DARK, ORANGE = '#fcf6ee', '#e9a0a0', '#332c30', '#f09b49'
-OUTLINE = rgb('#120e12')
+OUTLINE, TONGUE = rgb('#120e12'), rgb('#e8808c')
 # name, breed, main coat (.), markings (x), eyes, markings on the head, the sitting body, the rest of the time
 CATS = {
     'marmalade': ('Marmalade', 'Orange tabby', '#f49c45', '#c46c2c', '#4f8f3a', 'tabby', 'socks', 'socks'),
@@ -397,7 +417,7 @@ def shade(c, level):
 
 class Frame:
     def __init__(s, key):
-        s.key = key; s.im = Image.new('RGBA', (W, H)); s.px = s.im.load()
+        s.key = key; s.hat = None; s.cover = set(); s.front = set(); s.im = Image.new('RGBA', (W, H)); s.px = s.im.load()
 
     def put(s, x, y, c):
         if 0 <= x < W and 0 <= y < H: s.px[x, y] = (*c, 255)
@@ -435,7 +455,22 @@ class Frame:
                 for i, j in ((-1, 2), (0, 1), (1, 1), (2, 2)) if look == 'happy' else ((0, 1), (1, 1)): at(i, j, ink)
         s.put(ox + 5, oy + 11, rgb('#55404a' if key in ('ink',) else '#5f362a' if key == 'cocoa' else '#6f7d9c' if key == 'smoke' else '#3d2c2c' if key == 'latte' else '#d98089'))
 
-    def head(s, ox, oy, look): s.part(HEAD, 'head', ox, oy); s.face(ox, oy, look)
+    def head(s, ox, oy, look):
+        s.part(HEAD, 'head', ox, oy); s.face(ox, oy, look)
+        s.hat = (ox, oy); s.cover = {(ox + x, oy + y) for y, r in enumerate(rows(HEAD)) for x, ch in enumerate(r) if ch != '.'}
+
+    def limb(s, points, part, paw):
+        """A leg in front of everything, with its own edge so that it can be told from the body. `paw` says which of it is foot."""
+        on = set(points); s.front |= on
+        for x, y in {(x + i, y + j) for x, y in on for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))} - on:
+            if 0 <= x < W and 0 <= y < FLOOR and s.px[x, y][3]: s.put(x, y, shade(colour(s.key, part, 8, 6), 2) if sum(rgb(CATS[s.key][2])) > 330 else rgb('#4a434d'))
+        for x, y in on: s.put(x, y, colour(s.key, 'paw', x, y) if paw(x, y) else rgb(CATS[s.key][2]))
+
+    def tail(s, x, y, curl, up=False):
+        """From the back end, along the floor or held up, with the tip moving."""
+        path = [(x, y), (x + 1, y - 1), (x + 2, y - 2), (x + 2, y - 3), (x + 2 - (curl > 2), y - 4)] + ([(x + 2 - curl // 2, y - 5), (x + 1 - curl // 2, y - 6), (x + 1 - curl // 2, y - 7)] if up else [(x + 2 + (curl == 1) - (curl == 2), y - 5)] * bool(curl))
+        for n, (a, b) in enumerate(path):
+            for k in range(2): s.put(a + k, b, shade(colour(s.key, 'tail', k, n), k))
 
     def outline(s):
         """A thin dark edge, so that every coat shows on every wallpaper."""
@@ -468,10 +503,10 @@ def stand(f, key, step, look, hx, hy, bob=0, tail=0):
     f.head(hx, hy, look)
 
 
-def frame(key, anim, n):
-    f = Frame(key)
+def pose(f, anim, n):
+    key = f.key
     top = FLOOR - 25  # Head's first row when sitting.
-    if anim in ('idle', 'sit', 'work', 'pet', 'celebrate'):
+    if anim in ('idle', 'sit', 'work', 'pet', 'celebrate', 'lick', 'groom'):
         look, up, flick = 'open', 0, False
         nod = 0
         if anim == 'idle': nod = [0, 0, 1, 1, 0, 0][n]; look = 'shut' if n == 4 else 'open'; flick = n in (2, 3)
@@ -479,8 +514,16 @@ def frame(key, anim, n):
         if anim == 'work': nod = [0, 1, 0, 1][n]
         if anim == 'pet': nod = [1, 2, 1, 0][n]; look = 'happy'; flick = n in (1, 2)
         if anim == 'celebrate': up = [0, 3, 5, 5, 3, 0][n]; nod = [1, 0, 0, 0, 0, 1][n]; look = 'happy'; flick = n % 2 == 1
+        if anim == 'lick': nod = [0, 0, 1, 1][n]; look = 'happy'; flick = n in (1, 2)
+        if anim == 'groom': nod = [1, 1, 2, 2, 2, 1][n]; look = 'shut'; flick = n in (3, 4)
         f.part(SIT_FLICK if flick else SIT, 'sit', 8, FLOOR - 10 - up)
         f.head(8, top + nod - up, look)
+        if anim == 'lick':  # The tongue goes round the lips.
+            for x, y in (((5, 12), (5, 13)), ((3, 12), (4, 12)), ((5, 10), (5, 11)), ((7, 12), (6, 12)))[n]: f.put(8 + x, top + nod + y, TONGUE)
+        if anim == 'groom':  # A paw over the cheek, down and up again.
+            y = top + [12, 9, 7, 8, 10, 12][n]
+            f.limb([(x, y + i) for i in range(FLOOR - 8 - y) for x in ((9, 10, 11) if i < 3 else (10, 11, 12))], 'sit', lambda _, b: b < y + 3)
+            if n in (0, 5): f.put(12, y, TONGUE)
         if anim == 'work':  # A little laptop.
             for x in range(8): f.put(2 + x, FLOOR - 1, rgb('#8d95a8'))
             for i, x in enumerate((2, 2, 1, 1, 0, 0)):
@@ -497,14 +540,31 @@ def frame(key, anim, n):
         sway = [0, 1, 0, -1][n]
         f.part(SIT_FLICK if n % 2 else SIT, 'sit', 8 + sway, FLOOR - 11)
         f.head(8, top - 1, 'wide')
-    elif anim == 'eat':
-        dip = [0, 2, 3, 2][n]
-        b = rows(BOWL)
-        stand(f, key, 0, 'shut' if dip else 'open', 3, FLOOR - 22 + dip, 0, [0, 1, 1, 0][n])
-        for y, r in enumerate(b):
-            for x, ch in enumerate(r):
-                if ch != '.': f.put(x, FLOOR - 5 + y, rgb(BOWL_C[ch]))
-    f.outline()
+    elif anim in ('eat', 'sniff'):
+        # Down into the bowl, a bite, then chewing just above it.
+        dip, side = ([0, 1, 0, -1, -2, -1][n], [0, 0, 1, 0, 0, 1][n]) if anim == 'eat' else ([-5, -4, -4, -5][n], 0)
+        f.tail(28, FLOOR - 2, [0, 0, 1, 2, 1, 0][n])
+        f.part(CROUCH, 'side', 5, FLOOR - 11)
+        f.head(2 + side, FLOOR - 17 + dip, 'open' if anim == 'sniff' else 'shut')
+        if anim == 'eat' and n in (3, 5): f.put(7 + side, FLOOR - 17 + dip + 12, TONGUE)
+    elif anim == 'stretch':
+        low = [0, 1, 2, 2, 1, 0][n]
+        f.tail(31, FLOOR - 11, 3, up=True)
+        f.part(STRETCH, 'side', 9, FLOOR - 11)
+        f.head(4, FLOOR - 20 + low, 'shut' if 0 < n < 5 else 'open')
+        if n in (2, 3):  # A yawn.
+            for x, y in ((4, 12), (5, 12), (6, 12), (5, 13)): f.put(4 + x, FLOOR - 20 + low + y, rgb('#a8434e') if y == 12 else TONGUE)
+    elif anim == 'play':
+        # The back end wiggles, a paw goes out.
+        out = [0, 2, 5, 5, 3, 1][n]
+        f.tail(28, FLOOR - 3, [0, 2, 3, 2, 3, 1][n], up=True)
+        f.part(CROUCH, 'side', 5 + (n % 2), FLOOR - 11)
+        f.head(5, FLOOR - 20 + [1, 0, 0, 0, 1, 1][n], 'wide')
+        f.limb([(x, FLOOR - y) for x in range(12 - out, 17) for y in ((2, 3) if x > 13 - out else (1, 2, 3))], 'side', lambda a, _: a < 15 - out)
+
+
+def frame(key, anim, n):
+    f = Frame(key); pose(f, anim, n); f.outline()
     return ImageOps.mirror(f.im)
 
 
@@ -515,12 +575,267 @@ def sheet(key):
     return im
 
 
+# Things -----------------------------------------------------------------------------------------------------------
+
+# Clothes, placed from the top left of the head. The first number is the row they start on.
+WEAR = {
+    'bell': ('Bell collar', 'neck', 14, """
+..cccccccccccc..
+...ccccccccccc..
+......yYc.......
+......YY........""", {'c': '#d8434e', 'y': '#ffe08a', 'Y': '#d99a2b'}),
+    'bow': ('Bow tie', 'neck', 14, """
+................
+...bb.....bb....
+...bbbbBbbbb....
+...bbbBBBbbb....
+...bb.....bb....""", {'b': '#4f86e0', 'B': '#2c55a8'}),
+    'scarf': ('Woolly scarf', 'neck', 13, """
+.ssssssssssssss.
+.ssSssSssSssSss.
+..ssSssSssSssS..
+...ssssssssss...
+.........sSs....
+.........ssS....
+.........Sss....
+.........w.w....""", {'s': '#e2574c', 'S': '#b23a3a', 'w': '#fff1dd'}),
+    'glasses': ('Round glasses', 'face', 7, """
+.gggg..gggg.....
+gl..gggl..gggggg
+g...g.g...g.....
+g...g.g...g.....
+.gggg..gggg.....""", {'g': '#3a2d22', 'l': '#ffffff'}),
+    'flowers': ('Flower crown', 'head', 0, """
+...pp...yy...bb.
+..pwwp.ywwy.bwwb
+.lpwwplywwylbwwb
+..lppl.lyyl.lbbl
+...l.l..l.l..l..""", {'p': '#ff8fb1', 'y': '#ffd35c', 'b': '#9db8ff', 'w': '#fff8e6', 'l': '#5f9e57'}),
+    'beanie': ('Woolly hat', 'head', -5, """
+.......ww.......
+......wwww......
+......wwww......
+....tttttttt....
+...tttTttTtttt..
+..tttTttTttTttt.
+..ttTttTttTttTt.
+..ttTttTttTttTt.
+.wwwwwwwwwwwwww.
+.wWwWwWwWwWwWwW.""", {'t': '#3f9c8f', 'T': '#2b7169', 'w': '#fff3e0', 'W': '#dcc9ae'}),
+    'phones': ('Headphones', 'head', 0, """
+.....dddddddd.....
+...ddDDDDDDDDdd...
+..dD..........Dd..
+..d............d..
+.d..............d.
+.d..............d.
+.d..............d.
+.d..............d.
+cc..............cc
+cC..............Cc
+cC..............Cc
+cC..............Cc
+cc..............cc""", {'d': '#3a3f52', 'D': '#5d657f', 'c': '#ff7d8f', 'C': '#c9475e'}),
+    'wizard': ("Wizard's hat", 'head', -8, """
+..........mm....
+.........mmmn...
+........mmmn....
+.......mmymn....
+......mmmmmn....
+......mmmmmmn...
+.....mymmmmmn...
+.....mmmmmymn...
+....yyyyyyyyyy..
+..mmmmmmmmmmmmn.
+.nmmmmmmmmmmmmnn""", {'m': '#5a49b8', 'n': '#3b2f86', 'y': '#ffd35c'}),
+    'crown': ('Crown', 'head', -4, """
+....y...y...y...
+....yy.yyy.yy...
+....yyyyyyyyy...
+....yryyyryyyY..
+....yyyyyyyyyY..
+....YYYYYYYYYY..""", {'y': '#ffd34d', 'Y': '#cf9426', 'r': '#e8455a'}),
+}
+DISH = """
+.rrrrrrrrrrrr.
+RrrrrrrrrrrrrR
+.oOooooooooOo.
+.ooooooooooOO.
+..OooooooOOO.."""
+PLATE = """
+rrrrrrrrrrrrrr
+.oooooooooooO.
+...OOOOOOOO..."""
+CORAL, BLUE, CREAM = {'r': '#ffb49a', 'R': '#c96f55', 'o': '#e58a6e', 'O': '#b9624a'}, {'r': '#a9c8ff', 'R': '#4a6fb5', 'o': '#6f9be6', 'O': '#456ab0'}, {'r': '#fffaf0', 'R': '#cdbfae', 'o': '#e9dccb', 'O': '#b8a793'}
+# Each food from a full helping to an empty dish, standing on the row above the dish.
+FOOD = {
+    'kibble': ('Dry food', DISH, CORAL, ["""
+....kKkkKk....
+..kKkkKKkKkkk.
+.kkKkkkKkkKkkk""", """
+...kkKkkK.....
+..KkkkKkkKkk..""", """
+..kkKkkkKkk...""", """
+...k..Kk..k...""", ""], {'k': '#a8683a', 'K': '#6f4023'}, '#8f5730'),
+    'milk': ('Milk', DISH, BLUE, ["""
+..wwwwwwwwww..
+.wwwWwwwwwwww.""", """
+..wwwwwwwwWw..""", """
+...wwwwwww....""", """
+.....www......""", ""], {'w': '#ffffff', 'W': '#dfe7f5'}, '#ffffff'),
+    'salmon': ('Salmon', PLATE, CREAM, ["""
+....ssssss....
+..sslssslsss..
+.sslssslssslS.
+.SSSSSSSSSSSS.""", """
+.....sssss....
+...lssslssss..
+...sssslsslS..
+...SSSSSSSSS..""", """
+.......ssss...
+......sslssS..
+......SSSSSS..""", """
+.........ss...
+........sSS...""", ""], {'s': '#ff9671', 'l': '#ffd2bd', 'S': '#d96a4a'}, '#ff9671'),
+    'prawns': ('Prawns', DISH, BLUE, ["""
+...pp..pp.....
+..pPp.pPpppp..
+.pPppPppPppPp.""", """
+...pp..ppp....
+..pPpPppPppp..""", """
+...pPp.ppP....""", """
+.....pP.......""", ""], {'p': '#ffb08f', 'P': '#ef7355'}, '#ffb08f'),
+    'cake': ('Birthday cake', PLATE, CREAM, ["""
+......f.......
+......y.......
+...wwwywwww...
+..wpwwpwwpww..
+..cccccccccc..
+..wwwwwwwwww..
+..cccccccccc..""", """
+....wwwwwww...
+....wpwwpwww..
+....cccccccc..
+....wwwwwwww..
+....cccccccc..""", """
+.......wwww...
+.......wpww...
+.......cccc...
+.......wwww...
+.......cccc...""", """
+..........w...
+.........ccc..""", ""], {'w': '#fff4ee', 'p': '#ff7d9c', 'c': '#b5713f', 'y': '#8fc7ff', 'f': '#ffc53d'}, '#b5713f'),
+}
+YARN = """
+..aaaa..
+.aAaaAa.
+aaaAAaaA
+aAaaaAaA
+aaAAaaAA
+.aaaAAA.
+..AAAA.."""
+MOUSE = """
+....gg..
+..gggpg.
+.gggggg.
+gbgggggG
+pggggGGG"""
+BEDS = {  # In front of the sleeper, so that it sinks in.
+    'cushion': ('Cushion', """
+.aa............................aa.
+.aaa..........................aaa.
+aaaaa........................aaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaA
+aaaAaaaaaaaAaaaaaaaAaaaaaaaAaaaaaA
+.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.""", {'a': '#f29ab2', 'A': '#c96a88'}),
+    'basket': ('Basket', """
+.bb............................bb.
+bBbB..........................BbBb
+wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+bBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbB
+BbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBb
+.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.""", {'w': '#fff0d8', 'b': '#c98f55', 'B': '#96602f'}),
+}
+
+
+class Layer(Frame):
+    """Something laid over a cat: same cell, its own dark edge."""
+    def stamp(s, art, colours, ox, oy, hole=frozenset()):
+        for y, r in enumerate(rows(art)):
+            for x, ch in enumerate(r):
+                if ch in colours and (ox + x, oy + y) not in hole and oy + y < FLOOR: s.put(ox + x, oy + y, rgb(colours[ch]))
+
+    def done(s, hole=frozenset(), edge=True):
+        was = s.im.copy()
+        if edge: s.outline()
+        for x, y in hole:
+            if 0 <= x < W and 0 <= y < H and not was.getpixel((x, y))[3]: s.px[x, y] = (0, 0, 0, 0)
+        return ImageOps.mirror(s.im)
+
+
+def clothes(name):
+    _, slot, row, art, colours = WEAR[name]
+    im = Image.new('RGBA', (W * COLS, H * len(ANIMS)))
+    for r, (a, (n, _)) in enumerate(ANIMS.items()):
+        for i in range(n):
+            f = Frame('snow'); pose(f, a, i); (ox, oy), l = f.hat, Layer('snow')
+            # What goes round the neck passes behind the chin, and never over a raised paw.
+            hole = (f.cover if slot == 'neck' else set()) | f.front
+            if name == 'phones':  # The band goes behind the ears, and the cups sit outside the face.
+                hole |= {(ox + x, oy + y) for y, r in enumerate(rows(HEAD)[:4]) for x, ch in enumerate(r) if ch != '.' and (x < 7 or x > 10)}
+                ox -= 1
+            l.stamp(art, colours, ox, oy + row, hole)
+            im.paste(l.done(hole, slot != 'face'), (i * W, r * H))
+    return im
+
+
+def things():
+    """One row each: helpings of food, a toy in step with the playing cat, and beds."""
+    out, index = [], {}
+    def add(k, name, kind, cells): index[k] = {'name': name, 'kind': kind, 'row': len(out), 'frames': len(cells)}; out.append(cells)
+    for k, (name, dish, dc, heaps, fc, crumb) in FOOD.items():
+        cells = []
+        for n, heap in enumerate(heaps):
+            l = Layer('snow'); deep = len(rows(dish))
+            if heap: l.stamp(heap, fc, 0, FLOOR - deep - len(rows(heap)) + (dish is DISH))
+            l.stamp(dish, dc, 0, FLOOR - deep)
+            l.outline()
+            if k != 'milk':  # A few crumbs beside the dish, more with every bite.
+                for x, y in ((15, 1), (17, 2), (14, 2), (19, 1))[:n]: l.put(x, FLOOR - y, rgb(crumb))
+            cells.append(ImageOps.mirror(l.im))
+        add(k, name, 'food', cells)
+    roll = [0, 0, -1, -3, -2, -1]
+    for k, name, art, c in (('yarn', 'Ball of yarn', YARN, {'a': '#ff8f6b', 'A': '#d15a45'}), ('mouse', 'Toy mouse', MOUSE, {'g': '#b9bfcc', 'G': '#8a90a3', 'b': '#1b1720', 'p': '#f29ab2'})):
+        cells = []
+        for n in range(6):
+            l = Layer('snow'); a = rows(art); w = len(a[0])
+            if k == 'yarn' and n in (3, 4): a = [''.join(r) for r in zip(*a[::-1])]; a = [r.ljust(w, '.') for r in a]
+            x = 3 + roll[n]; up = (1 if n == 3 else 0) if k == 'mouse' else 0
+            l.stamp('\n'.join(a), c, x, FLOOR - len(a) - up)
+            l.outline()
+            cells.append(ImageOps.mirror(l.im))
+        add(k, name, 'toy', cells)
+    for k, (name, art, c) in BEDS.items():
+        l = Layer('snow'); l.stamp(art, c, 0, FLOOR - len(rows(art))); add(k, name, 'bed', [l.done()])
+    im = Image.new('RGBA', (W * COLS, H * len(out)))
+    for r, cells in enumerate(out):
+        for i, c in enumerate(cells): im.paste(c, (i * W, r * H))
+    return im, index
+
+
 if __name__ == '__main__':
-    out = ROOT / 'public' / 'companions'
+    out = ROOT / 'public' / 'companions'; (out / 'wear').mkdir(parents=True, exist_ok=True)
     for k in CATS: sheet(k).save(out / f'{k}.png', optimize=True)
+    worn = {k: clothes(k) for k in WEAR}; sit = list(ANIMS).index('sit') * H
+    for k, im in worn.items(): im.save(out / 'wear' / f'{k}.png', optimize=True)
+    # Where each is drawn, so it can be shown on its own.
+    box = lambda im: (lambda b: [b[0], b[1], b[2] - b[0], b[3] - b[1]])(im.getbbox())
+    im, index = things(); im.save(out / 'things.png', optimize=True)
+    for t in index.values(): t['box'] = box(im.crop((0, t['row'] * H, W, t['row'] * H + H)))
     (ROOT / 'shared' / 'companions.json').write_text(json.dumps({
-        'cell': [W, H], 'columns': COLS, 'floor': FLOOR,
+        'cell': [W, H], 'columns': COLS, 'floor': FLOOR, 'tall': 32,
         'animations': {a: {'row': r, 'frames': n, 'fps': f} for r, (a, (n, f)) in enumerate(ANIMS.items())},
+        'things': index, 'wear': {k: {'name': v[0], 'slot': v[1], 'box': box(worn[k].crop((0, sit, W, sit + H)))} for k, v in WEAR.items()},
         'characters': [{'id': k, 'name': v[0], 'breed': v[1]} for k, v in CATS.items()],
     }, indent=1))
     print('ok')

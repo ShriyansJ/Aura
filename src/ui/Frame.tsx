@@ -47,7 +47,7 @@ export function Frame({ title, bar, children, beforeClose }: { title?: string; b
       <div data-tauri-drag-region className={`z-20 flex h-13 flex-none items-center ${title === undefined ? 'pointer-events-none absolute inset-x-0 top-0' : 'pl-5'}`}>
         {title !== undefined && <h1 className="display pointer-events-none mr-4 flex-none text-[0.98rem]">{title}</h1>}
         {bar}
-        <div className="pointer-events-auto ml-auto flex flex-none gap-2 pr-3.5 pl-3">
+        <div className={`pointer-events-auto flex flex-none gap-2 pr-3.5 pl-3 ${title === undefined && bar ? '' : 'ml-auto'}`}>
           <button className="icon-btn !bg-fill hover:!bg-fill2" aria-label="Minimise" onClick={() => void win.minimize()}><Minus size={14} weight="bold" /></button>
           <button className="icon-btn !bg-fill hover:!bg-fill2" aria-label="Maximise" onClick={() => void win.toggleMaximize()}><Square size={12} weight="bold" /></button>
           <button className="icon-btn !bg-fill hover:!bg-[#c42b1c] hover:!text-white" aria-label="Close" onClick={() => void win.close()}><X size={14} weight="bold" /></button>

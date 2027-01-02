@@ -58,12 +58,14 @@ save(o, 'materials', 92)
 # Every cat, each doing something else.
 CW, CH = sheet['cell']; K = 3; COLS = 8
 acts = ['idle', 'walk', 'sleep', 'pet', 'sit', 'work', 'celebrate', 'eat', 'walk', 'idle', 'sleep', 'celebrate', 'eat', 'sit', 'walk']
-frames = []
+frames = []; bowls = Image.open(ROOT / 'public/companions/things.png').convert('RGBA'); food = sheet['things']['kibble']['row'] * CH
 for t in range(24):  # Twenty-four holds every loop of four and of six.
     f = Image.new('RGBA', (COLS * CW * K, 2 * CH * K))
     for i, c in enumerate(sheet['characters']):
         a = sheet['animations'][acts[i]]; n = int(t * a['fps'] / 8) % a['frames']
-        im = Image.open(ROOT / 'public/companions' / f"{c['id']}.png").convert('RGBA').crop((n * CW, a['row'] * CH, (n + 1) * CW, (a['row'] + 1) * CH)).resize((CW * K, CH * K), 0)
+        im = Image.open(ROOT / 'public/companions' / f"{c['id']}.png").convert('RGBA').crop((n * CW, a['row'] * CH, (n + 1) * CW, (a['row'] + 1) * CH))
+        if acts[i] == 'eat': im.alpha_composite(bowls.crop((t // 6 * CW, food, (t // 6 + 1) * CW, food + CH)))
+        im = im.resize((CW * K, CH * K), 0)
         row = i // COLS; f.alpha_composite(im, (i % COLS * CW * K + (CW * K // 2 if row else 0), row * CH * K))
     frames.append(f)
 frames[0].save(OUT / 'cats.webp', save_all=True, append_images=frames[1:], duration=125, loop=0, lossless=True, method=6)

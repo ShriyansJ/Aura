@@ -54,7 +54,7 @@ It rests at the top of the screen and opens when you point at it. Music, sound, 
 <img src="docs/images/cats.webp" alt="Fifteen pixel cats walking, napping, eating, working and celebrating">
 </div>
 
-One lives on your dock. It walks about, naps, works while you focus, celebrates when you finish, and tells you who messaged. Pet it, feed it, drag it around or give it a name.
+One lives on your dock. It walks about, naps, works while you focus, celebrates when you finish, and tells you who messaged. Pet it, feed it, drag it around or give it a name. The longer you use AURA, the more food, toys, beds and clothes it gets.
 
 <details>
 <summary><b>Choosing a cat</b></summary>
@@ -66,6 +66,7 @@ One lives on your dock. It walks about, naps, works while you focus, celebrates 
 
 - Pin programs, folders and files. Folders open above the dock.
 - It slides away while a program is maximised, and returns when the pointer touches the edge of the screen.
+- Click the date for the month, with your plans for each day.
 - It can stand in for the Windows taskbar, which comes back when AURA closes, even after a crash.
 
 ## Widgets
@@ -73,6 +74,12 @@ One lives on your dock. It walks about, naps, works while you focus, celebrates 
 Twenty-six of them, moved and resized freely:
 
 > Clock · Weather · Music · Lyrics · Spotify · Messages · Notifications · Discord call · Focus timer · Tasks · Habits · Week planner · Reminders · Clipboard · Water · Countdown · Moon · Calendar · Photos · Notes · System · Volume · Storage · File shelf · Reading list · Battery
+
+## Search and backups
+
+- One box in Settings finds settings, apps, looks, wallpapers, widgets, files and plans. It also does sums, timers and reminders. Press Ctrl+F there, or just type.
+- AURA backs itself up once a day, and before anything large such as an update. Settings, General lists the copies and brings one back. They stay on this PC, in `%LOCALAPPDATA%\app.aura.desktop.backups`.
+- Settings, Performance has a speed check, which measures what AURA uses on your PC and suggests what would suit it better.
 
 ## Tools
 
@@ -112,7 +119,7 @@ From 0.2 on, AURA looks for a newer version once a day and puts a dot on its doc
 Right-click the tray icon to edit the desktop, hide everything, open settings or quit.
 
 > [!NOTE]
-> AURA is version 0.2. The [checklist](docs/CHECKLIST.md) says feature by feature what works, what is only partly tested and what is not built. Discord calls and Spotify playlists, for two, have been tested against stand-ins and not yet for real.
+> AURA is version 0.3. The [checklist](docs/CHECKLIST.md) says feature by feature what works, what is only partly tested and what is not built. Discord calls and Spotify playlists, for two, have been tested against stand-ins and not yet for real.
 
 ## Build
 

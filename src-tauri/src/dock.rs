@@ -302,6 +302,15 @@ pub fn dock_launch(app: AppHandle, store: State<Store>, id: String) -> Res<()> {
     open(target)
 }
 
+/// Opens something from the Start menu, checked against what Windows lists there.
+#[tauri::command(async)]
+pub fn app_open(target: String) -> Res<()> {
+    if !apps_list()?.iter().any(|a| a.target == target) {
+        return Err("That app is no longer installed.".into());
+    }
+    if crate::system::hands_off(&format!("open {target}")) { Ok(()) } else { open_uri(&target) }
+}
+
 /// Opens another copy of something that is running but not pinned.
 #[tauri::command(async)]
 pub fn dock_launch_running(key: String) -> Res<()> {

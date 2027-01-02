@@ -1,5 +1,5 @@
+import { feed } from '../../lib/cat';
 import { useEffect, useState, type ReactNode } from 'react';
-import { emit } from '@tauri-apps/api/event';
 import { CheckCircle, CirclesFour, Circle, ClipboardText, FileText, Folder, Headphones, Heart, House, Lightning, ListChecks, Microphone, MicrophoneSlash, MusicNote, Palette, Pause, Phone, PhoneDisconnect, Play, Record, SkipBack, SkipForward, SpeakerHigh, SpeakerSlash, Stop, Timer, type Icon } from '@phosphor-icons/react';
 import { clipText, useCopied } from '../../apps/Clipboard';
 import type { Power } from '../../apps/Quick';
@@ -252,7 +252,7 @@ function MoreTab() {
   const filming = rec.state !== 'off';
   const all: { name: string; icon: ReactNode; on?: boolean; off?: boolean; title?: string; act: () => void }[] = [
     { name: filming ? 'Stop' : 'Record', title: filming ? 'Stop recording' : 'Record the screen', icon: filming ? <Stop size={24} weight="fill" className="text-[#ff5c61]" /> : <Record size={24} weight="fill" />, off: rec.state === 'starting' || rec.state === 'saving', act: () => (filming ? run('record_stop') : startRecording()) },
-    { name: 'Feed cat', icon: <Heart size={24} weight="fill" />, off: !s.companion.enabled, act: () => void emit('companion:feed') },
+    { name: 'Feed cat', icon: <Heart size={24} weight="fill" />, off: !s.companion.enabled, act: () => feed(s.companion.food) },
     { name: 'New look', title: 'Another of the 18 looks', icon: <Palette size={24} />, act: look },
     { name: 'Turbo', title: power && !power.available ? 'This PC has no high performance plan' : 'Windows high performance plan', icon: <Lightning size={24} weight={turbo ? 'fill' : 'regular'} />, on: turbo, off: !power?.available, act: () => patch({ performance: { power: turbo ? 'off' : 'on' } }) },
     { name: 'Open', title: 'Open AURA', icon: <House size={24} />, act: () => run('settings_open', { page: 'general' }) },

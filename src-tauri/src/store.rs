@@ -215,6 +215,16 @@ impl Store {
         Ok(eff)
     }
 
+    /// Reads the settings again after something else replaced them.
+    pub fn reload(&self) -> Res<()> {
+        let mut o = self.overrides.lock();
+        let raw: Option<String> = self.db.lock().query_row("SELECT json FROM settings WHERE id=1", [], |r| r.get(0)).optional().map_err(err)?;
+        let next = raw.and_then(|s| serde_json::from_str(&s).ok()).map(|v: Value| sanitize(&v, &defaults())).unwrap_or_else(|| json!({}));
+        *self.effective.write() = effective(&next);
+        *o = next;
+        Ok(())
+    }
+
     pub fn reset(&self, module: Option<&str>) -> Res<Arc<Value>> {
         let mut o = self.overrides.lock();
         let mut next = o.clone();
@@ -435,6 +445,9 @@ pub fn settings_patch(app: AppHandle, store: State<Store>, patch: Value) -> Res<
 
 #[tauri::command(async)]
 pub fn settings_reset(app: AppHandle, store: State<Store>, module: Option<String>) -> Res<()> {
+    if module.is_none() {
+        crate::backup::before(&app);
+    }
     let before = store.settings();
     let after = store.reset(module.as_deref())?;
     crate::settings_changed(&app, &before, &after)
@@ -466,7 +479,7 @@ pub fn records_put(app: AppHandle, store: State<Store>, kind: String, rows: Vec<
     changed(&app, kind)
 }
 
-fn changed(app: &AppHandle, kind: String) -> Res<()> {
+pub fn changed(app: &AppHandle, kind: String) -> Res<()> {
     if kind == "plan" {
         app.state::<crate::reminders::Reminders>().wake();
     }
@@ -687,6 +700,7 @@ pub fn config_import(app: AppHandle, store: State<Store>, path: String) -> Res<(
     if doc["aura"] != json!(1) || !doc["settings"].is_object() {
         return Err("That file is not an AURA configuration.".into());
     }
+    crate::backup::before(&app);
     let before = store.settings();
     let next = imported(&doc["settings"], &store.overrides.lock());
     {

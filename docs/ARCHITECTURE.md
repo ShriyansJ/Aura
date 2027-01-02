@@ -77,6 +77,7 @@ what differs from the defaults, so new settings appear without migrations.
 | 5 | Notch engine | `surfaces.rs` | `surfaces/Notch` | 2 |
 | 6 | Dock engine | `dock.rs`, `stack.rs` | `surfaces/Dock`, `surfaces/Stack` | 2 |
 | 7 | Companion engine | `companion.rs` | `surfaces/Companion` | 2 |
+| 7b | Time together and unlocks | `bond.rs` | `lib/bond.ts`, `settings/cat.tsx` | 7 |
 | 8 | Music | `media.rs`, `audio.rs`, `lyrics.rs` | widgets and notch | 2 (Windows media), 3 (volume, lyrics) |
 | 8b | Spotify account | `spotify.rs` | `settings/spotify.tsx`, widget | 6 |
 | 9 | Discord | `discord.rs` | widget and notch | 3 |
@@ -85,6 +86,9 @@ what differs from the defaults, so new settings appear without migrations.
 | 12 | Productivity | `focus.rs`, `files.rs`, `clipboard.rs`, `pictures.rs`, `vision.rs`, `reminders.rs`, `tools.rs` | `apps/` | 2 (focus), 4 |
 | 13 | Windows utilities | `system.rs`, `mixer.rs`, `quick.rs`, `power.rs`, `storage.rs`, `programs.rs`, `leftovers.rs`, `record.rs`, `blocker.rs`, `shelf.rs` | `apps/` | 5 |
 | 14 | Settings manager | `store.rs` | `settings/` | 1 |
+| 14b | Search box | `dock.rs`, `files.rs` | `settings/find.tsx`, `settings/index.ts` | 7 |
+| 14c | Backups | `backup.rs` | `settings/backups.tsx` | 7 |
+| 14d | Speed check | `speed.rs` | `settings/speed.tsx` | 7 |
 
 ## 4. Windows APIs
 
@@ -142,7 +146,7 @@ SQLite in WAL mode at `%LOCALAPPDATA%\app.aura.desktop\aura.db`, versioned with 
 |---|---|
 | `settings(id, json)` | One row holding the difference from defaults |
 | `records(id, kind, json, created, updated)` | Widgets, tasks, habits, notes, countdowns, planner items. Indexed on `kind` |
-| `log(id, kind, ref, day, value, at)` | Append-only history: habit checks, water, focus sessions. Indexed on `(kind, day)` |
+| `log(id, kind, ref, day, value, at)` | Append-only history: habit checks, water, focus sessions, the cat's meals, and one `active` row a day with the minutes used. Indexed on `(kind, day)` |
 | `monitors(key, name, last_seen)` | Every display ever seen, so its layout survives disconnection |
 | `wallpapers(id, path, title, tags, favourite, imported)` | User state on top of the bundled library |
 | `notes(id, win, app, title, body, message, at, read)` | Notification history, pruned by age. `win` is Windows' own id |
@@ -155,6 +159,10 @@ SQLite in WAL mode at `%LOCALAPPDATA%\app.aura.desktop\aura.db`, versioned with 
 
 Boards, board pictures, plans, the shelf, the reading list, recordings and window places are `records`. The pictures themselves
 are files in `media\`, named by their contents, so the same picture is stored once and unused ones are cleared at start.
+
+Backups are copies of `aura.db` made with `VACUUM INTO`, in `app.aura.desktop.backups` next to the data folder. Secrets, clips,
+notifications, lyrics and `system_backup` are removed from each copy. A restore replaces the other tables in one transaction and
+never touches those five.
 
 The file index is a separate `files.db` (folders, names, sizes, dates), so it can be deleted without touching anything else.
 
@@ -186,3 +194,4 @@ The file index is a separate `files.db` (folders, names, sizes, dates), so it ca
 4. **Productivity**: clipboard, indexed file search (a directory walk, then change watching), boards, canvas, planner, image tools (ONNX).
 5. **Utilities**: volume mixer, quick settings, storage, apps, recording, site blocking, full gaming mode.
 6. **Completion**, still open: testing on several real displays, code signing, updates.
+7. **Everyday**: search box, calendar on the dock, backups, speed check, and a cat with things to earn.
