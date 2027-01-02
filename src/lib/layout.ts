@@ -31,6 +31,12 @@ export function adapt(s: Saved, W: number, H: number): Box {
   return clampBox({ w: s.w, h: s.h, x: axis(s.x, s.w, s.rw, W), y: axis(s.y, s.h, s.rh, H) }, W, H);
 }
 
+/** `b` made taller, when nothing sits in the space below it. */
+export function stretch(b: Box, h: number, others: Box[], H: number): Box | null {
+  const more = { ...b, y: b.y + b.h, h: h - b.h };
+  return b.y + h <= H && !others.some((o) => overlaps(more, o)) ? { ...b, h } : null;
+}
+
 /** Nearest free position to `b`, or `b` itself when the area is full. */
 export function settle(b: Box, others: Box[], W: number, H: number, snap = 1): Box {
   const grid = (v: number) => Math.round(v / snap) * snap;

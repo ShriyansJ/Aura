@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowCounterClockwise, ArrowsInSimple, Check, GearSix, MagnetStraight, Plus, SquaresFour, X } from '@phosphor-icons/react';
 import { boot, fileUrl, on, run } from '../lib/bridge';
-import { arrange, clampBox, settle, type Box, type Saved } from '../lib/layout';
+import { arrange, clampBox, settle, stretch, type Box, type Saved } from '../lib/layout';
 import { editing, moduleFor, monitors, patch, putRecord, shell, useMonitor, useRecords, useSettings, wallpapers, type Row } from '../lib/store';
 import { Glass } from '../theme/Glass';
 import { useLook } from '../theme/useLook';
@@ -23,7 +23,7 @@ const SHADOW = 14;
 /** First run: two edge columns, leaving the middle of the scene open. */
 function starter(monitor: string, W: number, H: number): WidgetRow[] {
   const at = (kind: string, x: number, y: number, w = widgets[kind].size[0], h = widgets[kind].size[1]) => ({ kind, monitor, x: x < 0 ? W + x - w : x, y, w, h, rw: W, rh: H, config: {} });
-  const list = [at('clock', 24, 24, 330), at('music', 24, 182), at('habits', 24, 364), at('weather', -24, 24, 270), at('tasks', -24, 182, 270, 200), at('focus', -24, 392, 270, 270), at('moon', -24, 672, 270)];
+  const list = [at('clock', 24, 24, 330), at('music', 24, 182), at('habits', 24, 404), at('weather', -24, 24, 270), at('tasks', -24, 182, 270, 200), at('focus', -24, 392, 270, 270), at('moon', -24, 672, 270)];
   return list.filter((w) => w.y + w.h <= H);
 }
 
@@ -49,6 +49,18 @@ export default function Desktop() {
 
   const mine = useMemo(() => (rows ?? []).filter((r) => r.monitor === m.key && widgets[r.kind]), [rows, m.key]);
   const boxes = useMemo(() => arrange(mine, area.w, area.h, cfg.allowOverlap), [mine, area, cfg.allowOverlap]);
+  // Music widgets placed before 0.3.1 were too short for lyrics. Each display makes its own taller, once.
+  useEffect(() => {
+    const id = `music-room ${m.key}`;
+    if (!rows || !seeded.rows?.length || seeded.rows.some((r) => r.id === id)) return;
+    seeded.put({ id, done: true });
+    mine.forEach((row, i) => {
+      if (row.kind !== 'music' || row.h !== 172) return;
+      const b = stretch(boxes[i], widgets.music.size[1], boxes.filter((_, k) => k !== i), area.h);
+      if (b) putRecord('widget', { ...row, ...b, rw: area.w, rh: area.h });
+    });
+  }, [rows, seeded.rows, mine, boxes, m, area]);
+
   const shown = mine.map((row, i) => ({ row, box: boxes[i] })).filter(({ row }) => edit || !row.hidden);
 
   const covered = sh.covered.includes(m.id);

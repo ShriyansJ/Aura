@@ -46,6 +46,19 @@ await sect('music', async () => {
   const a = await line();
   ok('the notch sings along', await until(async () => { const w = await words(); return w && (await text(notch)).includes(w); }), `line ${a}`);
   await desktop.shot(`${out}/lyrics.png`); await notch.shot(`${out}/notch-lyrics.png`);
+  // Every part of the music widget keeps to itself, at each size and with larger text.
+  const clash = () => desktop.js(`(()=>{const g=document.querySelector('.glass:has([aria-label="Next"])');const b=g.getBoundingClientRect();const top=g.querySelector('.truncate').parentElement;const parts=[...[...top.children],g.querySelector('[data-line]'),g.querySelector('.group'),g.querySelector('[aria-label="Next"]')].filter(Boolean).map(e=>e.getBoundingClientRect());const bad=[];if(parts[0].top<b.top+6)bad.push('top '+(parts[0].top-b.top));if(parts.at(-1).bottom>b.bottom-4)bad.push('bottom');for(let i=1;i<parts.length;i++)if(g.querySelector('.group')&&parts[i].top<parts[i-1].bottom-0.6)bad.push(i+': '+(parts[i].top-parts[i-1].bottom).toFixed(1));return bad.join(', ')})()`);
+  const sung = () => desktop.js(`!!document.querySelector('[data-line]')`);
+  for (const scale of [1, 1.2]) {
+    await set({ appearance: { scale } });
+    for (const h of [92, 124, 140, 160, 172, 190, 212, 260]) {
+      await put('music', 420, 700, 330, h); await sleep(650);
+      const c = await clash(); ok(`music fits at ${h} high, text ×${scale}`, c === '', c);
+      if (scale === 1 && h >= 172) ok(`the line shows at ${h}`, await until(sung));
+      if (scale === 1 && [140, 172, 212].includes(h)) await desktop.shot(`${out}/music-${h}.png`);
+    }
+  }
+  await set({ appearance: { scale: 1 } }); await put('music', 24, 24, 330, 172); await sleep(500);
   await desktop.js(`document.querySelector('[data-now]').parentElement.children[12].click()`);
   ok('choosing a line seeks there', await until(async () => did().startsWith('seek')) && await until(async () => (await line()) === 12), `line ${await line()}`);
   const l2 = await until(async () => (await line()) > 12, 15000);

@@ -3,7 +3,7 @@ import { ImageSquare, Pause, Play, Repeat, RepeatOnce, Shuffle, SkipBack, SkipFo
 import { open } from '@tauri-apps/plugin-dialog';
 import { call, fileUrl, report } from '../lib/bridge';
 import { useLine, useLyrics } from '../lib/lyrics';
-import { control, media, type Track } from '../lib/store';
+import { control, media, useSettings, type Track } from '../lib/store';
 import { duration } from '../lib/time';
 import { Slider } from '../ui/controls';
 import { Art, sourceName, usePosition } from '../ui/music';
@@ -96,9 +96,13 @@ export function Music({ h, visible }: WidgetProps) {
   const t = media.use();
   const [vol, setVol] = useState(false);
   const [volume, setVolume] = useVolume(t, visible);
-  // The line being sung, when lyrics are on and there is room for it.
-  const lyrics = useLyrics(t, visible && !!t?.playing && h >= 165);
-  const following = !!t?.playing && lyrics.state === 'synced' && h >= 165;
+  // Heights in rem, because the text grows with the interface size and the widget does not.
+  const tall = h / (16 * useSettings().appearance.scale);
+  const small = tall < 8.1;
+  // The line being sung, when lyrics are on and there is room for two rows of it.
+  const fits = tall >= 10.7;
+  const lyrics = useLyrics(t, visible && !!t?.playing && fits);
+  const following = !!t?.playing && lyrics.state === 'synced' && fits;
   const at = useLine(t, lyrics.lines, following);
   if (!t)
     return (
@@ -107,8 +111,10 @@ export function Music({ h, visible }: WidgetProps) {
         <p className="text-[0.76rem]">Start something in Spotify, a browser or any player and it appears here.</p>
       </Empty>
     );
-  const small = h < 130;
-  const line = following && at >= 0 ? lyrics.lines[at].text || '♪' : null;
+  const line = following ? lyrics.lines[at]?.text || '♪' : null;
+  const roomy = tall >= 12.9;
+  // What the padding, the lyrics, the bar and the buttons leave for the song itself. The player's name needs a third row.
+  const head = tall - 1.75 - (small ? 0 : 3.85) - (line === null ? 0 : roomy ? 3.45 : 2.6);
   return (
     <div className="flex h-full flex-col justify-between gap-1 p-3.5">
       <div className="flex min-h-0 flex-1 items-center gap-3.5">
@@ -116,7 +122,7 @@ export function Music({ h, visible }: WidgetProps) {
         <div className="min-w-0 flex-1">
           <div className="truncate text-[0.98rem] font-[450]">{t.title}</div>
           <div className="truncate text-dim">{t.artist}</div>
-          <div className="mt-1 truncate text-[0.7rem] text-faint">{sourceName(t.source)}</div>
+          {head >= 3.75 && <div className="mt-1 truncate text-[0.7rem] text-faint">{sourceName(t.source)}</div>}
         </div>
         {!small && volume !== null && (
           <button className={`icon-btn sm self-start ${vol ? 'on' : ''}`} aria-label="Volume" aria-expanded={vol} onClick={() => setVol(!vol)}>
@@ -125,7 +131,12 @@ export function Music({ h, visible }: WidgetProps) {
         )}
         {small && <Transport t={t} modes={false} />}
       </div>
-      {line && <div key={at} className="line-clamp-2 flex-none animate-[fade_.25s] py-1 text-[1.02rem] leading-snug font-[420]">{line}</div>}
+      {/* Always two rows high, so the rest stays put when a long line follows a short one. */}
+      {line !== null && (
+        <div data-line className={`flex flex-none items-center font-[420] ${roomy ? 'h-[3.2rem] text-[1.02rem] leading-snug' : 'h-[2.35rem] text-[0.88rem] leading-[1.3]'}`}>
+          <div key={at} className="line-clamp-2 animate-[fade_.25s]">{line}</div>
+        </div>
+      )}
       {!small && (vol && volume !== null ? (
         <div className="num flex h-4 items-center gap-2.5 text-[0.72rem] text-dim">
           <Slider label="Volume" value={volume} min={0} max={1} step={0.01} onChange={setVolume} />

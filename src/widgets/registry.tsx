@@ -33,7 +33,7 @@ export interface WidgetDef {
 export const widgets: Record<string, WidgetDef> = {
   clock: { title: 'Clock', about: 'Time and date in eight styles', icon: ClockIcon, view: Clock, size: [300, 148], min: [180, 96] },
   weather: { title: 'Weather', about: 'Current conditions and the next few days', icon: CloudSun, view: Weather, size: [250, 148], min: [200, 120] },
-  music: { title: 'Music', about: 'Controls whatever is playing on this PC', icon: MusicNote, view: Music, size: [330, 172], min: [250, 92] },
+  music: { title: 'Music', about: 'Controls whatever is playing on this PC', icon: MusicNote, view: Music, size: [330, 212], min: [250, 92] },
   lyrics: { title: 'Lyrics', about: 'Follows along with what is playing', icon: MusicNotes, view: Lyrics, size: [330, 200], min: [220, 110] },
   spotify: { title: 'Spotify', about: 'Your playlists and what is up next', icon: SpotifyLogo, view: Spotify, size: [300, 320], min: [230, 200] },
   messages: { title: 'Messages', about: 'WhatsApp, Telegram, Discord and others', icon: ChatCircle, view: Messages, size: [300, 250], min: [230, 130] },

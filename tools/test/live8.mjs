@@ -19,6 +19,8 @@ await sect('maximised', async () => {
   const gone = () => dock.js(`getComputedStyle(document.querySelector('.glass')).opacity==='0'`);
   const spot = async () => (await companion.js(`window.__TAURI_INTERNALS__.invoke('companion_spot')`)).y;
   const line = () => notch.js(`document.querySelector('.notch').offsetHeight`);
+  const plain = () => notch.js(`(()=>{const c=getComputedStyle(document.querySelector('.notch'));return [c.backgroundColor,c.boxShadow].join(' ')})()`);
+  ok('the notch is black with no shadow', (await plain()) === 'rgb(0, 0, 0) none', await plain());
   ok('the dock is there to begin with', !(await gone())); const sat = await spot(), pill = await line();
   await invoke('settings_open', { page: 'companion' });
   const win = await until(async () => (await surfaces()).settings, 9000); await sleep(900);
@@ -27,6 +29,7 @@ await sect('maximised', async () => {
   await toggle();
   ok('maximising is noticed', await until(async () => (await invoke('shell_state')).covered.length === 1)); ok('the dock slides away', await until(gone));
   ok('and the cat hops down to the edge', await until(async () => (await spot()) > sat + 40), [sat, await spot()]); ok('the notch thins out', pill > 20 && (await until(async () => (await line()) < 6)), [pill, await line()]);
+  ok('and stays black as a line', (await plain()) === 'rgb(0, 0, 0) none', await plain());
   await win.shot(`${out}/cat-page.png`, false);
   const H = await dock.js('innerHeight');
   await dock.mouse('mouseMoved', 960, H - 1); ok('the pointer at the bottom edge brings it back', await until(async () => !(await gone()))); await sleep(500); await dock.shot(`${out}/dock-back.png`);

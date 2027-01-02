@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import companions from '../shared/companions.json';
 import defaults from '../shared/defaults.json';
-import { adapt, arrange, overlaps, settle } from './lib/layout';
+import { adapt, arrange, overlaps, settle, stretch } from './lib/layout';
 import { lineAt, parseLrc } from './lib/lrc';
 import { clock, daysBetween, duration, moonLight, moonName, moonPhase, nextPhase } from './lib/time';
 import { conversations } from './lib/messages';
@@ -49,6 +49,13 @@ describe('layout', () => {
     const r = settle({ x: 250, y: 150, w: 100, h: 100 }, [o], 1000, 1000);
     expect(overlaps(r, o)).toBe(false);
     expect(r).toMatchObject({ x: 310, y: 150 });
+  });
+  it('makes a widget taller only where there is room', () => {
+    const b = { x: 20, y: 180, w: 330, h: 172 };
+    const near = { x: 20, y: 364, w: 330, h: 200 };
+    expect(stretch(b, 212, [{ x: 20, y: 20, w: 330, h: 150 }], 1000)).toEqual({ ...b, h: 212 });
+    expect(stretch(b, 212, [near], 1000)).toBeNull();
+    expect(stretch(b, 212, [], 380)).toBeNull();
   });
   it('arranges a 1080p layout on a small screen without overlaps', () => {
     const r = arrange([s(20, 20), s(20, 130), s(1700, 20), s(1700, 130), s(860, 500)], 1024, 640, false);

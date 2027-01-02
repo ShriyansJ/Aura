@@ -245,7 +245,6 @@ input[type='range']:hover::-webkit-slider-thumb { transform: scale(1.18); }
   position: relative;
   background: #000;
   color: rgb(var(--text));
-  box-shadow: 0 6px 22px rgb(0 0 0 / 0.38);
 }
 .notch::before, .notch::after {
   content: '';

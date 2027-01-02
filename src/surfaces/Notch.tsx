@@ -207,7 +207,7 @@ export default function Notch() {
         <div
           className="notch mx-auto"
           data-open={open}
-          style={{ ...vars, width: size.w, height: size.h, borderRadius: `0 0 ${open ? 26 : quiet ? 4 : big ? 22 : 15}px ${open ? 26 : quiet ? 4 : big ? 22 : 15}px`, background: quiet && !open ? `rgb(${hex(look.accent).join(' ')} / .8)` : undefined, opacity: invisible ? 0 : mode === 'compact' ? s.gaming.opacity : cfg.opacity, transition: `width ${TIMING[cfg.animation] ?? TIMING.smooth}, height ${TIMING[cfg.animation] ?? TIMING.smooth}, border-radius .3s, opacity .25s, background .3s` }}
+          style={{ ...vars, width: size.w, height: size.h, borderRadius: `0 0 ${open ? 26 : quiet ? 4 : big ? 22 : 15}px ${open ? 26 : quiet ? 4 : big ? 22 : 15}px`, opacity: invisible ? 0 : mode === 'compact' ? s.gaming.opacity : cfg.opacity, transition: `width ${TIMING[cfg.animation] ?? TIMING.smooth}, height ${TIMING[cfg.animation] ?? TIMING.smooth}, border-radius .3s, opacity .25s` }}
         >
           <div className="absolute inset-0 overflow-hidden rounded-[inherit]">
             <Glow kind={glow} art={t?.art ? fileUrl(t.art) : null} />
